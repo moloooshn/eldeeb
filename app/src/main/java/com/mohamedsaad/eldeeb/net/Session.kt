@@ -44,6 +44,15 @@ object Session {
         else -> FALLBACK_UA
     }
 
+    /** The title of the page he is on: a download's name comes from here, not from the URL. */
+    @Volatile private var pageTitle: String = ""
+
+    fun setPageTitle(title: String) {
+        pageTitle = title.trim()
+    }
+
+    fun pageTitle(): String = pageTitle
+
     fun setPage(url: String) {
         page = url
     }

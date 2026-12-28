@@ -1000,12 +1000,16 @@ private fun SelectionBar(
 private fun percentLabel(item: DownloadItem, publishing: Boolean): String = when {
     publishing -> "…"
     item.status == DownloadItem.Status.COMPLETE -> Bidi.ltr("100%")
-    item.totalBytes <= 0L -> Bidi.ltr("0%")
+    // A server that sends no total leaves the percentage unknowable. Printing "0%" next to a
+    // moving file is a lie; the row says the size is unknown and shows the bytes instead.
+    item.totalBytes <= 0L -> Strings.get(R.string.home_size_unknown_short)
     else -> Bidi.ltr((item.progress * 100).toInt().toString() + "%")
 }
 
 private fun sizeLine(item: DownloadItem): String = when {
     item.status == DownloadItem.Status.COMPLETE -> formatBytes(item.totalBytes.coerceAtLeast(item.doneBytes))
+    item.totalBytes <= 0L && item.doneBytes > 0L ->
+        Strings.get(R.string.home_size_unknown_received, formatBytes(item.doneBytes))
     item.totalBytes <= 0L -> Strings.get(R.string.home_starting)
     else -> Strings.get(R.string.size_of_two, formatBytes(item.doneBytes), formatBytes(item.totalBytes))
 }

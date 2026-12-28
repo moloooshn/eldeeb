@@ -8,6 +8,8 @@ data class Aria2LaunchConfig(
     val secret: String,
     val downloadDir: File,
     val logFile: File,
+    /** Where the download queue is kept between runs. */
+    val sessionFile: File = File(System.getProperty("java.io.tmpdir") ?: ".", "aria2-session.txt"),
     val split: Int = 16,
     val connectionsPerServer: Int = 16,
     /** Path to the packaged CA bundle. Without it aria2 cannot verify any HTTPS server. */
@@ -45,6 +47,12 @@ object Aria2Launcher {
         "--log=${config.logFile.absolutePath}",
         "--log-level=notice",
         "--disk-cache=16M",
+        // The queue is written to disk every few seconds and read back on the next start, so
+        // closing the app no longer empties the list. aria2's control files continue each
+        // download from the byte it stopped at.
+        "--save-session=${config.sessionFile.absolutePath}",
+        "--save-session-interval=10",
+        "--input-file=${config.sessionFile.absolutePath}",
         "--user-agent=$USER_AGENT",
         "--follow-torrent=mem",
         "--bt-enable-lpd=${config.lpd}",

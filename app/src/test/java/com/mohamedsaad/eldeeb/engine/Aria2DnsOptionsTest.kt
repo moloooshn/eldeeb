@@ -21,7 +21,7 @@ class Aria2DnsOptionsTest {
             port = 6800,
             secret = "secret",
             downloadDir = File("/storage/emulated/0/Download/ElDeeb"),
-            logFile = File("/data/cache/aria2.log"),
+            sessionFile = java.io.File("/tmp/aria2-session-test.txt"), logFile = File("/data/cache/aria2.log"),
         ),
     )
 

@@ -45,7 +45,7 @@ class Aria2EngineIntegrationTest {
                 port = port,
                 secret = secret,
                 downloadDir = dir,
-                logFile = File(dir, "aria2.log"),
+                sessionFile = java.io.File("/tmp/aria2-session-test.txt"), logFile = File(dir, "aria2.log"),
                 split = 8,
                 connectionsPerServer = 8,
             )
@@ -143,7 +143,7 @@ class Aria2EngineIntegrationTest {
                 port = port,
                 secret = secret,
                 downloadDir = dir,
-                logFile = File(dir, "aria2.log"),
+                sessionFile = java.io.File("/tmp/aria2-session-test.txt"), logFile = File(dir, "aria2.log"),
                 split = 4,
                 connectionsPerServer = 4,
             )

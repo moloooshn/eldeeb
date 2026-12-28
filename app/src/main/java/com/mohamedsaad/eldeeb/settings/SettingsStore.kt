@@ -27,7 +27,8 @@ class SettingsStore(context: Context) {
                 .coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_FILE),
             connectionsPerServer = prefs.getInt("connectionsPerServer", d.connectionsPerServer)
                 .coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_SERVER),
-            maxConcurrent = prefs.getInt("maxConcurrent", d.maxConcurrent).coerceIn(1, 10),
+            maxConcurrent = prefs.getInt("maxConcurrent", d.maxConcurrent)
+                .coerceIn(1, SpeedSettings.MAX_CONCURRENT_DOWNLOADS),
             globalCapEnabled = prefs.getBoolean("globalCapEnabled", d.globalCapEnabled),
             globalCapKbps = prefs.getInt("globalCapKbps", d.globalCapKbps),
             perDownloadCapEnabled = prefs.getBoolean("perDownloadCapEnabled", d.perDownloadCapEnabled),
@@ -51,7 +52,8 @@ class SettingsStore(context: Context) {
             retryWaitSeconds = prefs.getInt("retryWaitSeconds", d.retryWaitSeconds).coerceIn(0, 120),
             connectTimeoutSeconds = prefs.getInt("connectTimeoutSeconds", d.connectTimeoutSeconds)
                 .coerceIn(5, 120),
-            torrentMaxPeers = prefs.getInt("torrentMaxPeers", d.torrentMaxPeers).coerceIn(1, 200),
+            torrentMaxPeers = prefs.getInt("torrentMaxPeers", d.torrentMaxPeers)
+                .coerceIn(1, SpeedSettings.MAX_TORRENT_PEERS),
             maxRedirects = prefs.getInt("maxRedirects", d.maxRedirects).coerceIn(0, 30),
         )
     }

@@ -20,8 +20,8 @@ android {
         applicationId = "com.mohamedsaad.eldeeb.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 69
-        versionName = "0.18.6"
+        versionCode = 70
+        versionName = "0.18.7"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -125,3 +125,20 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "768m"
     jvmArgs("-XX:MaxMetaspaceSize=384m")
 }
+
+// A CA bundle that does not parse is worse than a missing one: aria2 refuses every HTTPS
+// connection and the app looks broken for reasons no one can see. This gate fails the build if
+// the bundled file does not hold at least a hundred certificates. It parses the real asset, so
+// a truncated or half-copied file stops here instead of on his phone.
+val checkCaBundle by tasks.registering {
+    val bundle = layout.projectDirectory.file("src/main/assets/cacert.pem")
+    inputs.file(bundle)
+    doLast {
+        val file = bundle.asFile
+        val text = file.readText(Charsets.ISO_8859_1)
+        val count = Regex("-----BEGIN CERTIFICATE-----").findAll(text).count()
+        if (count < 100) throw GradleException("cacert.pem holds only $count certificates; refusing to build")
+        logger.lifecycle("cacert.pem: $count certificates, ${file.length()} bytes")
+    }
+}
+tasks.named("preBuild") { dependsOn(checkCaBundle) }

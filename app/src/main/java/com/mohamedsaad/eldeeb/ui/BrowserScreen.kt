@@ -906,6 +906,7 @@ fun BrowserScreen(
                                     onPageInfo(url, view.title.orEmpty())
                                     // The downloader needs to know which page a file came from.
                                     Session.setPage(url)
+                                    Session.setPageTitle(view.title.orEmpty())
                                 }
                                 blockedCount = 0
                                 blockedSeen.set(0)
@@ -1018,6 +1019,7 @@ fun BrowserScreen(
                                 val url = view?.url ?: return
                                 if (title.isNullOrBlank()) return
                                 onPageInfo(url, title)
+                                Session.setPageTitle(title)
                             }
 
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {

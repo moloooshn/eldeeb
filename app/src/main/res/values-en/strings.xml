@@ -489,4 +489,8 @@ or start from the browser. The download begins right away.</string>
     <string name="media_saved_of">Saved %1$s of %2$s</string>
     <string name="media_photo_prefix">photo </string>
     <string name="media_area">Size</string>
+    <string name="home_size_unknown_short">—</string>
+    <string name="home_size_unknown_received">Size unknown · received %1$s</string>
+    <string name="err_no_trust_store">The engine has no trusted certificates, so every HTTPS link will fail. (%1$s)</string>
+    <string name="err_tls_no_trust">The server could not be verified: the engine has no trusted certificates, so it cannot confirm the connection is safe.</string>
 </resources>

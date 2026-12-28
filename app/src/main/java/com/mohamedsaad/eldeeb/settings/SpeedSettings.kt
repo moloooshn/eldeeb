@@ -68,8 +68,18 @@ data class SpeedSettings(
         /** What the slider allows. */
         const val MAX_CONNECTIONS_PER_FILE = 64
 
-        /** aria2's own hard ceiling for max-connection-per-server. */
+        /**
+         * aria2's own hard ceiling for max-connection-per-server: 1.35.0 defines it as
+         * NumberOptionHandler(PREF_MAX_CONNECTION_PER_SERVER, "1", 1, 16). An out-of-range
+         * value is rejected by aria2 itself, so this number is not a preference.
+         */
         const val MAX_CONNECTIONS_PER_SERVER = 16
+
+        /** aria2 leaves --max-concurrent-downloads open (1 to no upper bound); the app stops here. */
+        const val MAX_CONCURRENT_DOWNLOADS = 16
+
+        /** --bt-max-peers has no upper bound either; 100 is where the app stops. */
+        const val MAX_TORRENT_PEERS = 100
 
         /**
          * Above this, extra "connections" only split the file into more pieces on a

@@ -22,7 +22,8 @@ object Aria2Options {
             "0"
         }
         return mapOf(
-            "max-concurrent-downloads" to settings.maxConcurrent.coerceIn(1, 10).toString(),
+            "max-concurrent-downloads" to settings.maxConcurrent
+                .coerceIn(1, SpeedSettings.MAX_CONCURRENT_DOWNLOADS).toString(),
             "split" to perFile.coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_FILE).toString(),
             "max-connection-per-server" to perServer.coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_SERVER).toString(),
             "min-split-size" to MIN_SPLIT_SIZE,
@@ -38,7 +39,7 @@ object Aria2Options {
             "connect-timeout" to settings.connectTimeoutSeconds.coerceIn(5, 120).toString(),
             // Peers per torrent, kept apart from the HTTP parts: a torrent with more peers is
             // not the same thing as a file split into more pieces.
-            "bt-max-peers" to settings.torrentMaxPeers.coerceIn(1, 200).toString(),
+            "bt-max-peers" to settings.torrentMaxPeers.coerceIn(1, SpeedSettings.MAX_TORRENT_PEERS).toString(),
         )
     }
 

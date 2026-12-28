@@ -486,4 +486,8 @@
     <string name="media_saved_of">نزل %1$s من %2$s</string>
     <string name="media_photo_prefix">صورة </string>
     <string name="media_area">مساحة</string>
+    <string name="home_size_unknown_short">—</string>
+    <string name="home_size_unknown_received">الحجم مش معروف · استلم %1$s</string>
+    <string name="err_no_trust_store">مفيش شهادات موثوقة للمحرك، فكل رابط HTTPS هيفشل. (%1$s)</string>
+    <string name="err_tls_no_trust">السيرفر ما اتوثقش: المحرك مالوش شهادات موثوقة، فمش قادر يتأكد إن الاتصال آمن.</string>
 </resources>

@@ -83,6 +83,12 @@ object PlainError {
             text.contains("503") || text.contains("502") || text.contains("500") ||
                 text.contains("internal server error") -> SERVER_BUSY
 
+            // "unable to get local issuer" means the engine has no trust store, not that the
+            // server's certificate is bad. Two different sentences, and only one is actionable.
+            text.contains("unable to get local issuer") ||
+                text.contains("failed to load trusted ca") ||
+                text.contains("ca certificates") -> NO_TRUST_STORE
+
             text.contains("certificate") || text.contains("ssl") ||
                 text.contains("tls") || text.contains("certpath") -> BAD_CERT
 
@@ -116,6 +122,7 @@ object PlainError {
     val BAD_RESPONSE: String get() = Strings.get(R.string.err_bad_response)
     val TOO_MANY_REDIRECTS: String get() = Strings.get(R.string.err_too_many_redirects)
     val BAD_CERT: String get() = Strings.get(R.string.err_bad_cert)
+    val NO_TRUST_STORE: String get() = Strings.get(R.string.err_tls_no_trust)
     val CHECKSUM: String get() = Strings.get(R.string.err_checksum)
     val STREAM: String get() = Strings.get(R.string.err_stream)
     val ENGINE: String get() = Strings.get(R.string.err_engine)

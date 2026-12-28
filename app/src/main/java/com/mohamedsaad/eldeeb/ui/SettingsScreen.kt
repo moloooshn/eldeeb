@@ -396,6 +396,10 @@ private fun PartsSliderRow(
     min: Int,
     max: Int,
     onChange: (Int) -> Unit,
+    /** Shown under the track, so a ceiling can explain itself where the number is set. */
+    hint: String? = null,
+    /** One-tap stops; the track is for feeling the number, these are for setting it. */
+    presets: List<Int> = emptyList(),
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
@@ -440,11 +444,11 @@ private fun PartsSliderRow(
             }
             // One tap to the number he actually wants: the track is for feeling the number,
             // the presets are for setting it without dragging at all.
-            Row(
+            if (presets.isNotEmpty()) Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf(1, 4, 8, 16).forEach { preset ->
+                presets.forEach { preset ->
                     val on = value == preset
                     OutlinedButton(
                         onClick = { onChange(preset) },
@@ -459,8 +463,8 @@ private fun PartsSliderRow(
                     }
                 }
             }
-            Text(
-                text = Strings.get(R.string.set_parts_hint),
+            if (hint != null) Text(
+                text = hint,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
@@ -476,32 +480,30 @@ private fun EnginePage(settings: SpeedSettings, onChange: (SpeedSettings) -> Uni
         // file. A track that ran past it would offer numbers that do nothing.
         PartsSliderRow(
             title = stringResource(R.string.set_parts),
-            value = settings.connectionsPerFile
-                .coerceIn(1, SpeedSettings.USEFUL_CONNECTIONS_PER_FILE),
+            value = settings.connectionsPerFile.coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_FILE),
             min = 1,
-            max = SpeedSettings.USEFUL_CONNECTIONS_PER_FILE,
+            max = SpeedSettings.MAX_CONNECTIONS_PER_FILE,
             onChange = { onChange(settings.copy(connectionsPerFile = it)) },
+            hint = stringResource(R.string.set_parts_hint),
+            presets = listOf(1, 4, 8, 16, 32, 64),
         )
         RowDivider()
-        StepperRow(
+        PartsSliderRow(
             title = stringResource(R.string.set_max_conn),
-            subtitle = stringResource(R.string.set_max_conn_sub),
-            value = settings.connectionsPerServer.coerceAtMost(SpeedSettings.MAX_CONNECTIONS_PER_SERVER),
+            value = settings.connectionsPerServer.coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_SERVER),
             min = 1,
             max = SpeedSettings.MAX_CONNECTIONS_PER_SERVER,
             onChange = { onChange(settings.copy(connectionsPerServer = it)) },
-            valueLabel = settings.connectionsPerServer.coerceAtMost(SpeedSettings.MAX_CONNECTIONS_PER_SERVER)
-                .toString() + " " + stringResource(R.string.set_connections_short),
+            hint = stringResource(R.string.set_max_conn_sub),
         )
         RowDivider()
-        StepperRow(
+        PartsSliderRow(
             title = stringResource(R.string.set_concurrent),
-            subtitle = stringResource(R.string.set_concurrent_sub),
-            value = settings.maxConcurrent,
+            value = settings.maxConcurrent.coerceIn(1, SpeedSettings.MAX_CONCURRENT_DOWNLOADS),
             min = 1,
-            max = 8,
+            max = SpeedSettings.MAX_CONCURRENT_DOWNLOADS,
             onChange = { onChange(settings.copy(maxConcurrent = it)) },
-            valueLabel = settings.maxConcurrent.toString() + " " + stringResource(R.string.set_downloads_short),
+            hint = stringResource(R.string.set_concurrent_sub),
         )
     }
 
@@ -544,15 +546,14 @@ private fun EnginePage(settings: SpeedSettings, onChange: (SpeedSettings) -> Uni
             valueLabel = settings.connectTimeoutSeconds.toString() + " " + stringResource(R.string.set_seconds_short),
         )
         RowDivider()
-        StepperRow(
+        PartsSliderRow(
             title = stringResource(R.string.set_torrent_peers),
-            subtitle = stringResource(R.string.set_torrent_peers_sub),
-            value = settings.torrentMaxPeers,
+            value = settings.torrentMaxPeers.coerceIn(1, SpeedSettings.MAX_TORRENT_PEERS),
             min = 1,
-            max = 200,
-            step = 5,
+            max = SpeedSettings.MAX_TORRENT_PEERS,
             onChange = { onChange(settings.copy(torrentMaxPeers = it)) },
-            valueLabel = settings.torrentMaxPeers.toString() + " " + stringResource(R.string.set_connections_short),
+            hint = stringResource(R.string.set_torrent_peers_sub),
+            presets = listOf(20, 40, 55, 80, 100),
         )
         RowDivider()
         StepperRow(

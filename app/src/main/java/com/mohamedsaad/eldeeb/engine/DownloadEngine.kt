@@ -69,6 +69,10 @@ class DownloadEngine(
     private val history: DownloadHistory = DownloadHistory(context),
 ) {
 
+    /** Set when the engine has no usable trust store: every HTTPS row then says why. */
+    @Volatile
+    private var trustProblem: String? = null
+
     /** gids already written to the history, so a poll does not rewrite the same row. */
     private val recorded = HashSet<String>()
 
@@ -157,7 +161,12 @@ class DownloadEngine(
         // dies in the handshake. The bundle is packaged in assets and passed explicitly.
         val caBundle = CaBundle.ensure(context)
         if (caBundle == null) {
-            engineLines.addLast("cacert.pem missing from the APK - HTTPS downloads will fail")
+            // Not a quiet fallback: without a trust store every HTTPS link fails at the
+            // handshake, and the row has to say that instead of "failed".
+            trustProblem = Strings.get(R.string.err_no_trust_store, CaBundle.lastProblem.orEmpty())
+            engineLines.addLast("no usable CA bundle: " + CaBundle.lastProblem.orEmpty())
+        } else {
+            trustProblem = null
         }
 
         val config = Aria2LaunchConfig(
@@ -166,6 +175,7 @@ class DownloadEngine(
             secret = secret,
             downloadDir = downloadDir,
             logFile = logFile,
+            sessionFile = java.io.File(context.filesDir, "aria2-session.txt"),
             split = settings.connectionsPerFile.coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_FILE),
             connectionsPerServer = settings.connectionsPerServer.coerceIn(1, SpeedSettings.MAX_CONNECTIONS_PER_SERVER),
             caBundle = caBundle,
@@ -175,6 +185,11 @@ class DownloadEngine(
             seedRatio = settings.torrentSeedRatio,
         )
 
+        // aria2 refuses an --input-file that is not there, so the first run gets an empty one.
+        runCatching {
+            config.sessionFile.parentFile?.mkdirs()
+            if (!config.sessionFile.exists()) config.sessionFile.createNewFile()
+        }
         val started = runCatching {
             ProcessBuilder(Aria2Launcher.command(config))
                 .redirectErrorStream(true)
@@ -592,7 +607,8 @@ private fun sniffFinished(items: List<DownloadItem>) {
             }
             // A media URL whose path ends in "/" gives aria2 nothing to name the file after, so
             // it calls every one of them "index.html". The site's own title is the real name.
-            if (!fileName.isNullOrBlank()) options["out"] = UniqueName.free(downloadDir, fileName)
+            // A name he can read: the link's own name when it has one, the page title otherwise.
+            options["out"] = UniqueName.free(downloadDir, DownloadNaming.nameFor(url, fileName))
             val gid = rpc.addUriWithHeaders(listOf(url), options, headerLines)
             hostByGid[gid] = host
             // The URL has to be remembered here: this is the only place a normal download's gid
@@ -645,10 +661,18 @@ private fun sniffFinished(items: List<DownloadItem>) {
         val unlimited = unlimitedNow(settings)
         val host = runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
         val targetDir = dir ?: downloadDir.absolutePath
+        // A plain link has no name of its own either: aria2 would save it as the URL's last
+        // segment, which on a media CDN is a word like videoplayback. Torrents keep aria2's own
+        // naming, because a magnet carries a real name inside it.
+        val wanted = when {
+            !out.isNullOrBlank() -> out
+            isMagnet -> null
+            else -> DownloadNaming.nameFor(url, null)
+        }
         val targetOut = when {
-            out.isNullOrBlank() -> null
-            unique -> UniqueName.free(File(targetDir), out)
-            else -> out
+            wanted.isNullOrBlank() -> null
+            unique -> UniqueName.free(File(targetDir), wanted)
+            else -> wanted
         }
         val options = Aria2Options.perDownloadOptions(
             settings, unlimited, host, Session.userAgent(),
@@ -759,11 +783,9 @@ private fun sniffFinished(items: List<DownloadItem>) {
     fun startHls(url: String, headers: Map<String, String> = emptyMap(), name: String? = null): String {
         DownloadService.ensureStarted(context)
         val gid = "hls-" + System.nanoTime()
-        val fromUrl = url.substringBefore('?').substringAfterLast('/')
-            .substringBeforeLast('.', "")
-            .takeIf { it.isNotBlank() && it.length <= 80 }
-        val base = (name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: fromUrl ?: "فيديو")
-            .replace('/', '_').replace('\\', '_')
+        // The same naming rule as every other download: the page title when the link has no
+        // name of its own, never a meaningless path segment.
+        val base = DownloadNaming.nameFor(url, name).substringBeforeLast('.')
         val stream = HlsDownload(
             gid = gid,
             url = url,

@@ -141,6 +141,25 @@ class LightScreenshotTest {
     }
 
     @Test
+    fun settingsEngineDark() {
+        // His phone is on dark; a screen shown to him in light only is a screen he has not seen.
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            DeebTheme(mode = "dark") {
+                SettingsScreen(
+                    settings = SpeedSettings(),
+                    state = state,
+                    onChange = {}, onBack = {}, onOpenVip = {},
+                    ytDlpVersion = "2026.12.01", onUpdateYtDlp = {},
+                    startPage = SettingsPage.Engine,
+                )
+            }
+        }
+        repeat(8) { shadowOf(Looper.getMainLooper()).idle() }
+        draw("settings-engine-dark", activity.window.decorView)
+    }
+
+    @Test
     fun browserErrorLight() {
         shootLight("browser-error-light") {
             BrowserErrorState(
