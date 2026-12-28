@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one strong button on the expanded card: the app's teal, a full pill. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="21dp" />
+    <solid android:color="#0E7490" />
+</shape>

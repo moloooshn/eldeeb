@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Mo's own artwork. Background is a solid colour sampled from the navy inside his frame
+  (#03143C); the foreground bitmap carries the whole artwork scaled to 66dp of the 108dp
+  canvas so the wolf, the arrow, the gauge and the progress bar all sit inside the
+  guaranteed 66dp safe circle and no launcher mask can cut them.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

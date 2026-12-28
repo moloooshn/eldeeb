@@ -1,0 +1,263 @@
+# Codemagic build for ElDeeb (native Android, Kotlin + Compose).
+#
+# The personal account's free plan runs macOS M2 instances only, so this workflow targets
+# mac_mini_m2.
+#
+# Toolchain is pinned: JDK 17, Gradle 8.9, Android platform 35 / build-tools 35.0.0,
+# aria2c 1.35.0 for arm64 (SHA-256 checked) packaged as libaria2c.so.
+#
+# Signing comes from the Codemagic code signing identity "nazzel" (uploaded once in the UI, the identity name is internal)
+# and validated there): Codemagic injects CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD,
+# CM_KEY_ALIAS and CM_KEY_PASSWORD. None of those values is printed, and no keystore and no
+# password is ever committed.
+#
+# Gates that matter: the aria2 engine test has to actually run (a skipped test fails the
+# build), and the APK has to be signed with the real key and carry the engine binary.
+
+workflows:
+  eldeeb-android:
+    name: ElDeeb release APK
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      java: 17
+      android_signing:
+        - nazzel
+      vars:
+        GRADLE_VERSION: "8.9"
+        ARIA2_VERSION: "1.35.0"
+        ARIA2_SHA256: "88b8b5feec7e4e7392f129fed4cf61f52a88fdc5dfe1e1464ed467fb41bd1a7f"
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+    scripts:
+      - name: Toolchain - Gradle 8.9 and the Android SDK pieces
+        script: |
+          set -euo pipefail
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then
+            SDKM="$(ls "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n1)"
+          fi
+          echo "sdkmanager=$SDKM"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          mkdir -p "$HOME/gradle-dist"
+          unzip -q -o /tmp/gradle.zip -d "$HOME/gradle-dist"
+          "$HOME/gradle-dist/gradle-${GRADLE_VERSION}/bin/gradle" --version
+
+      - name: Bundle aria2c for Android arm64
+        script: |
+          set -euo pipefail
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          curl -fsSL -o /tmp/aria2c \
+            "https://github.com/devgianlu/aria2-android/releases/download/v${ARIA2_VERSION}/aria2c-arm64-v8a"
+          ACTUAL=$(shasum -a 256 /tmp/aria2c | awk '{print $1}')
+          echo "aria2c sha256: $ACTUAL"
+          test "$ACTUAL" = "$ARIA2_SHA256"
+          cp /tmp/aria2c app/src/main/jniLibs/arm64-v8a/libaria2c.so
+          chmod 755 app/src/main/jniLibs/arm64-v8a/libaria2c.so
+          file app/src/main/jniLibs/arm64-v8a/libaria2c.so
+          SIZE=$(wc -c < app/src/main/jniLibs/arm64-v8a/libaria2c.so)
+          echo "aria2c bytes: $SIZE"
+          test "$SIZE" -lt 12000000
+
+      - name: Unit tests - the aria2 engine test must really run
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:$HOME/gradle-dist/gradle-${GRADLE_VERSION}/bin"
+          command -v aria2c || brew install aria2
+          aria2c --version | head -1
+          gradle --no-daemon --stacktrace :app:testReleaseUnitTest
+          REPORT=app/build/test-results/testReleaseUnitTest
+          ls -l "$REPORT" || true
+          grep -q 'aria2DownloadsInSegmentsWithTheSettingsWeSend' "$REPORT"/*.xml
+          if grep -q '<skipped' "$REPORT"/*.xml; then
+            echo "FAIL: a test was skipped - the engine test must run for real"
+            exit 1
+          fi
+          grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$REPORT"/*.xml
+
+      - name: Signing identity
+        script: |
+          set -euo pipefail
+          test -n "${CM_KEYSTORE_PATH:-}" && test -f "$CM_KEYSTORE_PATH"
+          echo "keystore bytes: $(wc -c < "$CM_KEYSTORE_PATH"), alias $CM_KEY_ALIAS"
+          echo "KEYSTORE_PATH=$CM_KEYSTORE_PATH" >> "$CM_ENV"
+          echo "KEYSTORE_PASSWORD=$CM_KEYSTORE_PASSWORD" >> "$CM_ENV"
+          echo "KEY_ALIAS=$CM_KEY_ALIAS" >> "$CM_ENV"
+          echo "KEY_PASSWORD=$CM_KEY_PASSWORD" >> "$CM_ENV"
+
+      - name: Build the signed release APK
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:$HOME/gradle-dist/gradle-${GRADLE_VERSION}/bin"
+          gradle --no-daemon --stacktrace :app:assembleRelease
+          ls -l app/build/outputs/apk/release/
+
+      - name: Verify what will be installed
+        script: |
+          set -euo pipefail
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          echo "APK=$APK bytes=$(wc -c < "$APK")"
+          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          "$BT/apksigner" verify --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|launchable-activity):"
+          LIBS=$(unzip -l "$APK")
+          printf '%s\n' "$LIBS" | grep -E 'lib/arm64-v8a/' || true
+          printf '%s\n' "$LIBS" | grep 'lib/arm64-v8a/libaria2c.so' > /dev/null
+          printf '%s\n' "$LIBS" | grep 'assets/cacert.pem' > /dev/null
+          echo "CA bundle inside the APK: $(unzip -p "$APK" assets/cacert.pem | wc -c) bytes"
+          shasum -a 256 "$APK"
+
+      - name: Prove the bundled CA store against a real host
+        script: |
+          set -euo pipefail
+          rm -rf /tmp/caproof && mkdir -p /tmp/caproof
+          aria2c --ca-certificate="$PWD/app/src/main/assets/cacert.pem" \
+            --check-certificate=true --dir=/tmp/caproof --out=real.bin \
+            --file-allocation=none --summary-interval=0 --console-log-level=warn \
+            --max-tries=1 --timeout=20 \
+            "https://speed.cloudflare.com/__down?bytes=200000"
+          ls -l /tmp/caproof
+          test -s /tmp/caproof/real.bin
+          echo "real HTTPS download with the shipped CA bundle: $(wc -c < /tmp/caproof/real.bin) bytes"
+          set +e
+          aria2c --ca-certificate="$PWD/app/src/main/assets/cacert.pem" \
+            --check-certificate=true --dir=/tmp/caproof --out=bad.html \
+            --file-allocation=none --summary-interval=0 --console-log-level=warn \
+            --max-tries=1 --timeout=20 \
+            "https://self-signed.badssl.com/" > /tmp/caproof/bad.log 2>&1
+          BAD=$?
+          set -e
+          echo "badssl exit: $BAD"
+          cat /tmp/caproof/bad.log
+          test "$BAD" -ne 0
+          test ! -s /tmp/caproof/bad.html
+          echo "a deliberately broken certificate was refused"
+
+      - name: Publish APK to GoFile
+        script: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          SERVER=$(curl -fsSL https://api.gofile.io/servers | sed -n 's/.*"name":"\([^"]*\)".*/\1/p' | head -1)
+          echo "gofile server: $SERVER"
+          RESP=$(curl -fsSL -F "file=@${APK}" "https://${SERVER}.gofile.io/contents/uploadfile")
+          LINK=$(printf '%s' "$RESP" | sed -n 's/.*"downloadPage":"\([^"]*\)".*/\1/p')
+          echo "GOFILE_LINK=$LINK"
+          test -n "$LINK"
+          curl -s -o /dev/null -w "download page HTTP %{http_code}\n" "$LINK"
+
+    artifacts:
+      - app/build/outputs/apk/release/*.apk
+
+  # Same pipeline on a Linux runner. The macOS workflow needs paid minutes; this one is here
+  # because the free macOS allowance runs out and Linux is the cheap way to keep shipping.
+  eldeeb-android-linux:
+    name: ElDeeb release APK (linux)
+    instance_type: linux_x2
+    max_build_duration: 90
+    environment:
+      java: 17
+      android_signing:
+        - nazzel
+      vars:
+        GRADLE_VERSION: "8.9"
+        ARIA2_VERSION: "1.35.0"
+        ARIA2_SHA256: "88b8b5feec7e4e7392f129fed4cf61f52a88fdc5dfe1e1464ed467fb41bd1a7f"
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+    scripts:
+      - name: Toolchain - Gradle, Android SDK pieces and a host aria2
+        script: |
+          set -euo pipefail
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          if [ ! -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+            curl -fsSL -o /tmp/cmdline.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            unzip -q /tmp/cmdline.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+            mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          fi
+          SDKM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platform-tools" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          mkdir -p "$HOME/gradle-dist"
+          unzip -q -o /tmp/gradle.zip -d "$HOME/gradle-dist"
+          "$HOME/gradle-dist/gradle-${GRADLE_VERSION}/bin/gradle" --version
+          (command -v aria2c && aria2c --version | head -1) || (apt-get update -qq && apt-get install -y -qq aria2 && aria2c --version | head -1)
+
+      - name: Bundle aria2c for Android arm64
+        script: |
+          set -euo pipefail
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          curl -fsSL -o /tmp/aria2c "https://github.com/devgianlu/aria2-android/releases/download/v${ARIA2_VERSION}/aria2c-arm64-v8a"
+          ACTUAL=$(sha256sum /tmp/aria2c | awk '{print $1}')
+          echo "aria2c sha256: $ACTUAL"
+          test "$ACTUAL" = "$ARIA2_SHA256"
+          cp /tmp/aria2c app/src/main/jniLibs/arm64-v8a/libaria2c.so
+          chmod 755 app/src/main/jniLibs/arm64-v8a/libaria2c.so
+          echo "aria2c bytes: $(wc -c < app/src/main/jniLibs/arm64-v8a/libaria2c.so)"
+
+      - name: Unit tests - the aria2 engine test must really run
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:$HOME/gradle-dist/gradle-${GRADLE_VERSION}/bin"
+          gradle --no-daemon --stacktrace :app:testReleaseUnitTest
+          REPORT=app/build/test-results/testReleaseUnitTest
+          grep -q 'aria2DownloadsInSegmentsWithTheSettingsWeSend' "$REPORT"/*.xml
+          if grep -q '<skipped' "$REPORT"/*.xml; then
+            echo "FAIL: a test was skipped"
+            exit 1
+          fi
+          grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$REPORT"/*.xml
+
+      - name: Signing identity
+        script: |
+          set -euo pipefail
+          test -n "${CM_KEYSTORE_PATH:-}" && test -f "$CM_KEYSTORE_PATH"
+          echo "keystore bytes: $(wc -c < "$CM_KEYSTORE_PATH"), alias $CM_KEY_ALIAS"
+          echo "KEYSTORE_PATH=$CM_KEYSTORE_PATH" >> "$CM_ENV"
+          echo "KEYSTORE_PASSWORD=$CM_KEYSTORE_PASSWORD" >> "$CM_ENV"
+          echo "KEY_ALIAS=$CM_KEY_ALIAS" >> "$CM_ENV"
+          echo "KEY_PASSWORD=$CM_KEY_PASSWORD" >> "$CM_ENV"
+
+      - name: Build the signed release APK
+        script: |
+          set -euo pipefail
+          export PATH="$PATH:$HOME/gradle-dist/gradle-${GRADLE_VERSION}/bin"
+          gradle --no-daemon --stacktrace :app:assembleRelease
+          ls -l app/build/outputs/apk/release/
+
+      - name: Verify what will be installed
+        script: |
+          set -euo pipefail
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          echo "APK=$APK bytes=$(wc -c < "$APK")"
+          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          "$BT/apksigner" verify -v --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|launchable-activity):"
+          LIBS=$(unzip -l "$APK")
+          printf '%s\n' "$LIBS" | grep 'lib/arm64-v8a/libaria2c.so' > /dev/null
+          printf '%s\n' "$LIBS" | grep 'assets/cacert.pem' > /dev/null
+          sha256sum "$APK"
+
+      - name: Publish APK to GoFile
+        script: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          SERVER=$(curl -fsSL https://api.gofile.io/servers | sed -n 's/.*"name":"\([^"]*\)".*/\1/p' | head -1)
+          RESP=$(curl -fsSL -F "file=@${APK}" "https://${SERVER}.gofile.io/contents/uploadfile")
+          LINK=$(printf '%s' "$RESP" | sed -n 's/.*"downloadPage":"\([^"]*\)".*/\1/p')
+          echo "GOFILE_LINK=$LINK"
+          test -n "$LINK"
+
+    artifacts:
+      - app/build/outputs/apk/release/*.apk

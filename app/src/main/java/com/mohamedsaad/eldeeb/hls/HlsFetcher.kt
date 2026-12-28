@@ -1,0 +1,339 @@
+package com.mohamedsaad.eldeeb.hls
+
+import com.mohamedsaad.eldeeb.R
+import com.mohamedsaad.eldeeb.ui.Strings
+
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Downloads an HLS stream the way a player would, without a player.
+ *
+ * A playlist is not a file: it is a list of small files, sometimes encrypted, sometimes cut
+ * into byte ranges, sometimes fMP4 with an initialisation segment in front. This class reads
+ * the list, fetches every piece into a work folder, undoes the AES-128 envelope when there is
+ * one, and joins the pieces into a single file that opens like any other video.
+ *
+ * Every piece is kept on disk as it arrives, so pausing and resuming is the same run again:
+ * the pieces already there are not fetched twice.
+ */
+class HlsFetcher(
+    private val headersFor: (String) -> Map<String, String> = { emptyMap() },
+    private val workDir: File,
+    private val onProgress: (doneBytes: Long, totalBytes: Long, speedBps: Long) -> Unit = { _, _, _ -> },
+    private val isCancelled: () -> Boolean = { false },
+) {
+
+    /** Thrown when the caller asked to stop: not a failure, the pieces stay for next time. */
+    class Cancelled : Exception("cancelled")
+
+    /**
+     * A playlist that never ends is not a film: it is a live stream, and saving the window we
+     * happen to see would hand back a fragment. The row fails with this reason instead of
+     * reporting a finished download.
+     */
+    class LiveStreamException(val reason: String) : Exception(reason)
+
+    private val segmentDir = File(workDir, "segments").apply { mkdirs() }
+    private val keys = HashMap<String, ByteArray>()
+
+    /** The extension the finished file should carry, decided by what the stream is made of. */
+    var outputExtension: String = "ts"
+        private set
+
+    /**
+     * Reads the playlist and returns the media list, resolving a master playlist to its
+     * best variant. Kept separate so the UI can say how big the film is before starting.
+     */
+    fun plan(url: String): HlsPlaylist.Media {
+        var current = url
+        repeat(3) {
+            when (val parsed = HlsParser.parse(readText(current), current)) {
+                is HlsPlaylist.Master -> {
+                    // Pixels first, bitrate second. A vertical preview clip can out-bitrate the
+                    // film it advertises, and picking on bandwidth alone hands back the trailer.
+                    val best = parsed.variants.maxWithOrNull(
+                        compareBy<HlsVariant> { pixels(it.resolution) }.thenBy { it.bandwidth },
+                    ) ?: parsed.variants.first()
+                    current = best.uri
+                }
+                is HlsPlaylist.Media -> return parsed
+            }
+        }
+        throw IllegalArgumentException(Strings.get(R.string.err_hls_no_parts))
+    }
+
+    /**
+     * Runs the whole download and returns the joined file. `outName` is the name the file will
+     * have in Downloads; the extension is replaced with the one the stream really produces.
+     */
+    fun fetch(url: String, outName: String): File {
+        var media = plan(url)
+        outputExtension = if (media.segments.any { it.map != null }) "mp4" else "ts"
+        val totalDuration = media.segments.sumOf { it.durationSeconds }.takeIf { it > 0.0 }
+
+        val joined = File(workDir, baseName(outName) + "." + outputExtension)
+        var doneBytes = 0L
+        var doneDuration = 0.0
+        val startedAt = System.currentTimeMillis()
+        var lastEmit = 0L
+        var writtenMap: String? = null
+
+        // A playlist without ENDLIST may be a film that is still being written out, or a live
+        // channel. Read it again while it grows; stop when it ends, and refuse when it stops
+        // growing without ever ending.
+        val written = HashSet<Long>()
+        var index = 0
+        var reads = 0
+        var stalls = 0
+        var refreshed = false
+        FileOutputStream(joined, false).use { out ->
+            while (true) {
+                var added = 0
+                // Fetch the pieces in parallel, then join them in order. One piece at a time is
+                // one connection, and a CDN that throttles a connection leaves a film crawling.
+                prefetch(media)
+                for (segment in media.segments) {
+                    if (!written.add(segment.sequence)) continue
+                    added++
+                    if (isCancelled()) throw Cancelled()
+
+                    // An fMP4 stream needs its initialisation segment in front of the media ones.
+                    segment.map?.let { map ->
+                        val mapId = map.uri + "#" + (map.range?.offset ?: 0L)
+                        if (mapId != writtenMap) {
+                            val init = fetchBytes(map.uri, map.range)
+                            out.write(init)
+                            writtenMap = mapId
+                        }
+                    }
+
+                    val piece = File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
+                    index++
+                    val bytes = if (piece.exists() && piece.length() > 0L) {
+                        piece.readBytes()
+                    } else {
+                        val fetched = try {
+                            fetchSegment(segment)
+                        } catch (failed: SegmentFailed) {
+                            // A long film is hundreds of pieces; one bad answer is not the end.
+                            // If the server stopped accepting the playlist's token, read the
+                            // playlist again and carry on from the pieces already on disk.
+                            if (!failed.auth && !refreshed) {
+                                refreshed = true
+                                media = plan(url)
+                                continue
+                            }
+                            throw IllegalStateException(failed.reason)
+                        }
+                        piece.writeBytes(fetched)
+                        fetched
+                    }
+                    out.write(bytes)
+                    doneBytes += bytes.size
+                    doneDuration += segment.durationSeconds
+
+                    val now = System.currentTimeMillis()
+                    if (now - lastEmit > 400L) {
+                        lastEmit = now
+                        emit(doneBytes, doneDuration, totalDuration, startedAt)
+                    }
+                }
+
+                if (media.ended || media.vod) break
+                if (added == 0) stalls++ else stalls = 0
+                reads++
+                if (stalls >= STALL_READS || reads > GROW_READS) {
+                    // A list that stopped growing and never ended is one of two things: a film
+                    // written out in full without the closing tag, or a live window / a preview.
+                    // An hour of segments is the film; a handful of seconds is not.
+                    if (doneDuration >= FULL_SECONDS) break
+                    throw LiveStreamException(
+                        Strings.get(R.string.err_live_stream, doneDuration.toInt()),
+                    )
+                }
+                Thread.sleep(GROW_PAUSE_MS)
+                if (isCancelled()) throw Cancelled()
+                media = plan(url)
+            }
+            emit(doneBytes, doneDuration, totalDuration, startedAt)
+        }
+
+        if (joined.length() <= 0L) throw IllegalStateException(Strings.get(R.string.err_empty_file))
+        return joined
+    }
+
+    private fun emit(doneBytes: Long, doneDuration: Double, totalDuration: Double?, startedAt: Long) {
+        val elapsed = ((System.currentTimeMillis() - startedAt).coerceAtLeast(1L)) / 1000.0
+        val total = when {
+            totalDuration != null && doneDuration > 0.0 -> (doneBytes * totalDuration / doneDuration).toLong()
+            else -> 0L
+        }
+        onProgress(doneBytes, total, (doneBytes / elapsed).toLong())
+    }
+
+    /**
+     * Pulls every piece that is not on disk yet, a few at a time.
+     *
+     * The pieces land in the work folder, so the ordered join below is a local read. A failure
+     * the retries do not fix comes back as [SegmentFailed], which the caller answers by reading
+     * the playlist again or by failing the row with the server's own words.
+     */
+    private fun prefetch(media: HlsPlaylist.Media) {
+        val missing = media.segments.withIndex().filter { (index, _) ->
+            val piece = File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
+            !(piece.exists() && piece.length() > 0L)
+        }
+        if (missing.isEmpty()) return
+        val queue = java.util.concurrent.ConcurrentLinkedQueue(missing)
+        val failure = java.util.concurrent.atomic.AtomicReference<SegmentFailed?>(null)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(PARALLEL_PIECES)
+        try {
+            repeat(PARALLEL_PIECES) {
+                pool.execute {
+                    while (!isCancelled() && failure.get() == null) {
+                        val item = queue.poll() ?: break
+                        val index = item.index
+                        try {
+                            val bytes = fetchSegment(item.value)
+                            File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
+                                .writeBytes(bytes)
+                        } catch (failed: SegmentFailed) {
+                            failure.compareAndSet(null, failed)
+                        } catch (cancelled: Cancelled) {
+                            break
+                        }
+                    }
+                }
+            }
+            pool.shutdown()
+            pool.awaitTermination(10, java.util.concurrent.TimeUnit.MINUTES)
+        } finally {
+            pool.shutdownNow()
+        }
+        if (isCancelled()) throw Cancelled()
+        failure.get()?.let { throw it }
+    }
+
+    /** A piece that would not come down, with the server's own words kept for the row. */
+    private class SegmentFailed(val reason: String, val auth: Boolean) : Exception(reason)
+
+    /**
+     * Fetches one segment, undoing its AES-128 envelope when the playlist put one on it.
+     *
+     * Three tries with a short backoff: a mobile connection drops a request now and then, and a
+     * film should not start over because of it. A 401 or 403 is different - that is the token,
+     * not the network - and the caller answers it by reading the playlist again.
+     */
+    private fun fetchSegment(segment: HlsSegment): ByteArray {
+        var last: SegmentFailed? = null
+        repeat(3) { attempt ->
+            if (isCancelled()) throw Cancelled()
+            try {
+                return fetchSegmentOnce(segment)
+            } catch (failed: SegmentFailed) {
+                last = failed
+                if (failed.auth) throw failed
+                Thread.sleep(600L * (attempt + 1))
+            }
+        }
+        throw last ?: SegmentFailed(Strings.get(R.string.err_hls_segment), false)
+    }
+
+    private fun fetchSegmentOnce(segment: HlsSegment): ByteArray {
+        val key = segment.key?.takeIf { it.method.equals("AES-128", ignoreCase = true) }
+        val raw = fetchBytes(segment.uri, segment.range)
+        if (key == null) return raw
+        val keyBytes = keys.getOrPut(key.uri.orEmpty()) { fetchBytes(key.uri.orEmpty(), null) }
+        return decrypt(raw, keyBytes, HlsParser.ivFor(key, segment.sequence))
+    }
+
+    private fun decrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
+        return cipher.doFinal(data)
+    }
+
+    /**
+     * One HTTP GET, with the session's headers, the byte range when the playlist asked for one,
+     * and redirects followed by hand so an https-to-http hop is not refused silently.
+     */
+    private fun fetchBytes(url: String, range: HlsByteRange?): ByteArray {
+        var current = url
+        var hops = 0
+        val previousEnd = lastRangeEnd[url]
+        val header = range?.header(previousEnd)
+        while (true) {
+            if (isCancelled()) throw Cancelled()
+            val connection = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                setRequestProperty("Accept", "*/*")
+                headersFor(current).forEach { (k, v) -> setRequestProperty(k, v) }
+                header?.let { setRequestProperty("Range", it) }
+            }
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank() || hops++ > 5) throw IllegalStateException(Strings.get(R.string.err_too_many_redirects))
+                current = java.net.URI(current).resolve(location).toString()
+                continue
+            }
+            if (code !in 200..299) {
+                connection.disconnect()
+                throw SegmentFailed(Strings.get(R.string.err_server_status, code), code == 401 || code == 403)
+            }
+            val bytes = connection.inputStream.use { it.readBytes() }
+            connection.disconnect()
+            if (range?.offset == null && range != null) {
+                lastRangeEnd[url] = (previousEnd ?: 0L) + bytes.size
+            }
+            return bytes
+        }
+    }
+
+    /** Where a byte range without an offset continues from, per resource. */
+    private val lastRangeEnd = HashMap<String, Long>()
+
+    private fun pixels(resolution: String?): Long {
+        val text = resolution?.trim()?.lowercase() ?: return 0L
+        val width = text.substringBefore('x').toLongOrNull() ?: return 0L
+        val height = text.substringAfter('x', "").toLongOrNull() ?: return 0L
+        return width * height
+    }
+
+    private companion object {
+        /** Reads of a growing playlist before it is called live: twelve reads, three seconds apart. */
+        const val GROW_READS = 12
+        const val STALL_READS = 2
+        const val GROW_PAUSE_MS = 3000L
+        /** Pieces fetched at the same time: enough to beat per-connection throttling. */
+        const val PARALLEL_PIECES = 4
+        /** Past this much playlist, an unterminated list is a film rather than a live window. */
+        const val FULL_SECONDS = 60.0
+    }
+
+    private fun readText(url: String): String = String(fetchBytes(url, null), Charsets.UTF_8)
+
+    private fun baseName(name: String): String = name.substringBeforeLast('.', name).ifBlank { "video" }
+
+    /**
+     * Throws away the pieces. Called after the finished file has been published, not before:
+     * until then they are what makes a resume a resume instead of a second download.
+     */
+    fun cleanup() {
+        segmentDir.deleteRecursively()
+        workDir.listFiles()?.forEach { it.delete() }
+    }
+
+    /** For tests and for the details sheet: a plain count of what the playlist holds. */
+    fun segmentCount(url: String): Int = plan(url).segments.size
+}

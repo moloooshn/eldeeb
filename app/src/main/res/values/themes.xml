@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ElDeeb" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#080B10</item>
+        <item name="android:statusBarColor">#080B10</item>
+        <item name="android:navigationBarColor">#080B10</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- The share sheet's own window: no chrome, nothing behind it but the app he shared
+         from. It is what keeps the pick over TikTok instead of pulling the app to the front. -->
+    <style name="Theme.ElDeeb.Overlay" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+    </style>
+</resources>
