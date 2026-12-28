@@ -87,7 +87,14 @@ jobs:
           command: |
             SDK="${ANDROID_HOME:-/opt/android/sdk}"
             if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+              # `yes |` feeds sdkmanager's licence prompts; when sdkmanager stops reading, yes
+              # takes SIGPIPE and pipefail turns the pipeline into 141. Judge sdkmanager by its
+              # own status instead of the feeder's.
+              set +e
               yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+              SDKRC=${PIPESTATUS[1]}
+              set -e
+              [ "$SDKRC" -eq 0 ] || { echo "sdkmanager failed with status $SDKRC" >&2; exit 1; }
             fi
             echo "platform 35: $([ -d "$SDK/platforms/android-35" ] && echo present)"
             echo "build-tools 35.0.0: $([ -d "$SDK/build-tools/35.0.0" ] && echo present)"
