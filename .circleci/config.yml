@@ -182,9 +182,16 @@ jobs:
             cp artifacts/sha256.txt "builds/eldeeb-$CIRCLE_TAG.sha256.txt"
             git add -f builds
             git commit -q -m "build: $CIRCLE_TAG apk ($SHA)"
-            # The checkout key is a read-only Bitbucket access key, so the push names the SSH
-            # URL explicitly and uses the project SSH key added in CircleCI settings.
-            GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new' git push --force ssh://git@ssh.bitbucket.org/nnbbbbbvi888588872222/eldeeb.git builds
+            # The checkout key is a read-only Bitbucket access key, and ssh-agent offers it
+            # first, so Bitbucket authenticates with it and then refuses the write
+            # ("Unauthorized"). Write the deploy key the step is meant to use to a file and
+            # name it explicitly, so the read-only key is never the one on offer.
+            : "${DEPLOY_KEY:?DEPLOY_KEY is not set: the builds branch cannot be pushed}"
+            mkdir -p "$HOME/.ssh"
+            printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/eldeeb_deploy"
+            chmod 600 "$HOME/.ssh/eldeeb_deploy"
+            GIT_SSH_COMMAND='ssh -i '"$HOME"'/.ssh/eldeeb_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new' \
+              git push --force ssh://git@ssh.bitbucket.org/nnbbbbbvi888588872222/eldeeb.git builds
             echo "--- published to branch builds"
             echo "file: builds/eldeeb-$CIRCLE_TAG.apk"
             echo "size: $SIZE"
