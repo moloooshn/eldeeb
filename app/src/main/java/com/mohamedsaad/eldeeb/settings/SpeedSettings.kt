@@ -14,7 +14,7 @@ data class SiteRule(
 data class SpeedSettings(
     val connectionsPerFile: Int = 16,
     val connectionsPerServer: Int = 16,
-    val maxConcurrent: Int = 5,
+    val maxConcurrent: Int = 3,
     val globalCapEnabled: Boolean = false,
     val globalCapKbps: Int = 0,
     val perDownloadCapEnabled: Boolean = false,

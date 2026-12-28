@@ -86,10 +86,10 @@
     <string name="set_max_conn">Max connections per server</string>
     <string name="set_max_conn_sub">16 is the most aria2 accepts</string>
     <string name="set_concurrent">Downloads at the same time</string>
-    <string name="set_concurrent_sub">The rest wait in the queue</string>
+    <string name="set_concurrent_sub">Fewer at once means each download gets a bigger share of your speed, so each finishes faster. More at once splits the speed and everything slows.</string>
     <string name="set_faster">Faster</string>
     <string name="set_slower">Slower</string>
-    <string name="set_parts_hint">Each part is another connection. More parts means more speed, more data used and a heavier load on the connection.</string>
+    <string name="set_parts_hint">Each part opens another connection to the same file. More parts means the file arrives faster, until your connection speed is the limit. Past 16 connections to one server there is nothing more to gain; on a torrent, more connections still help.</string>
     <string name="set_group_speed">Speed</string>
     <string name="set_max_wifi">Maximum Wi-Fi speed</string>
     <string name="set_max_wifi_sub">Removes every limit and uses the whole line</string>

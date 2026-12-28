@@ -83,10 +83,10 @@
     <string name="set_max_conn">أقصى اتصالات للسيرفر</string>
     <string name="set_max_conn_sub">16 هو أقصى رقم بيقبله aria2</string>
     <string name="set_concurrent">تحميلات في نفس الوقت</string>
-    <string name="set_concurrent_sub">الباقي بيستنى في الطابور</string>
+    <string name="set_concurrent_sub">قلّل العدد يبقى كل تحميل أسرع، لأن السرعة بتتقسم عليهم. كتره، والكل يبطأ.</string>
     <string name="set_faster">أسرع</string>
     <string name="set_slower">أبطأ</string>
-    <string name="set_parts_hint">كل جزء = اتصال زيادة، وآخر رقم بيفرق فعلاً هو 16. فوق كده مفيش فايدة إلا لو الملف على أكتر من سيرفر أو تورنت — وفي الحالة دي أجزاء أكتر = سرعة أعلى بس بيانات أكتر وتحميل أكبر على الشبكة.</string>
+    <string name="set_parts_hint">كل جزء بيفتح اتصال للملف. أجزاء أكتر = الملف بييجي أسرع، لحد ما سرعة النت تبقى هي الحد. فوق 16 اتصال لسيرفر واحد مفيش مكسب، إنما في التورنت اتصالات أكتر بتنفع.</string>
     <string name="set_group_speed">السرعة</string>
     <string name="set_max_wifi">أقصى سرعة الواي فاي</string>
     <string name="set_max_wifi_sub">يشيل كل الحدود ويستخدم الخط بالكامل</string>
