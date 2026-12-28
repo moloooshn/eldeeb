@@ -3,12 +3,12 @@ version: 2.1
 # ElDeeb release builds.
 #
 # The phone build used to happen on a 2 GB machine, where Gradle's dependency dex merge took
-# half an hour and sometimes never finished. This runs the same commands on a machine with room
-# to breathe, and it runs them only when we ask: a tag, or a manual trigger from the CircleCI
-# UI. Nothing here fires on a normal push.
+# half an hour and sometimes never finished. This runs the same commands on a CircleCI machine,
+# and it runs them only when we ask: a tag, or a manual trigger from the CircleCI UI. Nothing
+# here fires on a normal push.
 #
 # Secrets live in CircleCI environment variables, never in this file and never in the repo:
-#   KEYSTORE_BASE64    the release keystore, base64-encoded (eldeeb2.jks)
+#   KEYSTORE_BASE64    the release keystore, base64-encoded (eldeeb2.jks), wrapped or unwrapped
 #   KEYSTORE_PASSWORD  the keystore's store password
 #   KEY_ALIAS          eldeeb
 #   KEY_PASSWORD       the key password (same as the store password for this keystore)
@@ -17,7 +17,9 @@ jobs:
   release:
     docker:
       - image: cimg/android:2024.10.1
-    resource_class: large
+    # The Free plan runs the medium class; large is a paid resource class and the job is
+    # rejected outright if it asks for one.
+    resource_class: medium
     steps:
       - checkout
 
@@ -31,11 +33,39 @@ jobs:
       - run:
           name: Gradle 8.9
           command: |
+            if ! command -v unzip >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq unzip; fi
             if [ ! -d "$HOME/gradle-8.9" ]; then
               curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
               unzip -q /tmp/gradle.zip -d "$HOME"
             fi
             echo 'export PATH=$HOME/gradle-8.9/bin:$PATH' >> "$BASH_ENV"
+
+      # AGP 8.7.3 needs a 17 JDK. The image carries more than one; pick 17 by name rather than
+      # trusting whatever JAVA_HOME defaults to.
+      - run:
+          name: JDK 17
+          command: |
+            if [ -n "$JAVA_HOME_17_X64" ] && [ -x "$JAVA_HOME_17_X64/bin/java" ]; then
+              echo "export JAVA_HOME=$JAVA_HOME_17_X64" >> "$BASH_ENV"
+            fi
+            . "$BASH_ENV" 2>/dev/null || true
+            java -version 2>&1 | head -1
+            case "$(java -version 2>&1 | head -1)" in
+              *\"17*) : ;;
+              *) echo "not a JDK 17 on PATH: $(java -version 2>&1 | head -1)" >&2; exit 1 ;;
+            esac
+
+      # The SDK the build asks for: compileSdk 35, build-tools 35.0.0. The image usually has
+      # them; this makes it certain instead of hoped for.
+      - run:
+          name: SDK components
+          command: |
+            SDK="${ANDROID_HOME:-/opt/android/sdk}"
+            if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+              yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+            fi
+            echo "platform 35: $([ -d "$SDK/platforms/android-35" ] && echo present)"
+            echo "build-tools 35.0.0: $([ -d "$SDK/build-tools/35.0.0" ] && echo present)"
 
       # The keystore is decoded here, used, and never printed. The build reads it from
       # KEYSTORE_PATH, which is the same contract a local build uses.
@@ -47,8 +77,25 @@ jobs:
               exit 1
             fi
             mkdir -p "$HOME/signing"
-            echo "$KEYSTORE_BASE64" | base64 -d > "$HOME/signing/eldeeb2.jks"
+            # Base64 arrives wrapped, and sometimes with CRLF from a Windows tool. Strip every
+            # character that is not part of the alphabet before decoding, so neither fails it.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$HOME/signing/eldeeb2.jks"
             chmod 600 "$HOME/signing/eldeeb2.jks"
+            SIZE=$(wc -c < "$HOME/signing/eldeeb2.jks")
+            MAGIC=$(od -An -tx1 -N4 "$HOME/signing/eldeeb2.jks" | tr -d ' \n')
+            echo "keystore bytes: $SIZE magic: $MAGIC"
+            if [ "$SIZE" -lt 2000 ]; then
+              echo "decoded keystore is $SIZE bytes: check KEYSTORE_BASE64" >&2
+              exit 1
+            fi
+            # eldeeb2.jks is a PKCS#12 store (starts 30 82), not a JKS (fe ed fe ed); both are
+            # accepted by the build. The real proof is keytool opening it with the alias.
+            case "$MAGIC" in
+              feedfeed|30*) : ;;
+              *) echo "decoded keystore has an unknown header ($MAGIC): check KEYSTORE_BASE64" >&2; exit 1 ;;
+            esac
+            keytool -list -keystore "$HOME/signing/eldeeb2.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" >/dev/null \
+              || { echo "keytool cannot open the keystore with KEY_ALIAS=$KEY_ALIAS: check the password variables" >&2; exit 1; }
             echo 'export KEYSTORE_PATH=$HOME/signing/eldeeb2.jks' >> "$BASH_ENV"
             echo 'export KEY_ALIAS=${KEY_ALIAS:-eldeeb}' >> "$BASH_ENV"
 
@@ -56,10 +103,15 @@ jobs:
       # fails here for the same reason it would fail there.
       - run:
           name: Unit tests
-          command: gradle :app:testDebugUnitTest --console=plain -Dorg.gradle.jvmargs=-Xmx4g
+          no_output_timeout: 20m
+          command: gradle :app:testDebugUnitTest --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+
+      # A dex merge prints nothing for minutes at a time on a cold cache; the default ten
+      # minutes of silence would kill the job in the middle of it.
       - run:
           name: Release APK
-          command: gradle :app:assembleRelease --console=plain -Dorg.gradle.jvmargs=-Xmx4g
+          no_output_timeout: 40m
+          command: gradle :app:assembleRelease --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
 
       - run:
           name: Checksums and certificate
@@ -67,11 +119,11 @@ jobs:
             APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
             echo "apk: $APK"
             ls -l "$APK"
-            sha256sum "$APK" | tee sha256.txt
-            TOOLS=$(ls -d "${ANDROID_HOME}"/build-tools/* | sort -V | tail -1)
+            TOOLS=$(ls -d "${ANDROID_HOME:-/opt/android/sdk}"/build-tools/* | sort -V | tail -1)
             echo "build-tools: $TOOLS"
             "$TOOLS/apksigner" verify --print-certs "$APK" | head -5
             "$TOOLS/aapt2" dump badging "$APK" | head -1
+            sha256sum "$APK" | tee sha256.txt
             mkdir -p artifacts
             cp "$APK" artifacts/
             cp sha256.txt artifacts/
