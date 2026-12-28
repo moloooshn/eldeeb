@@ -171,7 +171,13 @@ jobs:
       - run:
           name: Unit tests
           no_output_timeout: 20m
-          command: gradle :app:testDebugUnitTest --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+          command: |
+            # The APK step leaves a 3 GB daemon resident; starting a second one on a 4 GB
+            # executor is what killed this step with "daemon disappeared unexpectedly" before
+            # a single test ran. Stop the old daemon, then use a heap that fits beside Gradle's
+            # own overhead.
+            gradle --stop || true
+            gradle :app:testDebugUnitTest --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx1500m -XX:MaxMetaspaceSize=512m"
 
 workflows:
   release-on-demand:
