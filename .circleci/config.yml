@@ -49,10 +49,14 @@ jobs:
               echo "export JAVA_HOME=$JAVA_HOME_17_X64" >> "$BASH_ENV"
             fi
             . "$BASH_ENV" 2>/dev/null || true
-            java -version 2>&1 | head -1
-            case "$(java -version 2>&1 | head -1)" in
+            # Never pipe into head under `set -eo pipefail`: head exits after its last line,
+            # the producer gets SIGPIPE, pipefail turns that into a non-zero pipeline and
+            # `set -e` aborts the step on a line that only meant to print a version.
+            JV="$(java -version 2>&1 | head -1 || true)"
+            echo "$JV"
+            case "$JV" in
               *\"17*) : ;;
-              *) echo "not a JDK 17 on PATH: $(java -version 2>&1 | head -1)" >&2; exit 1 ;;
+              *) echo "not a JDK 17 on PATH: $JV" >&2; exit 1 ;;
             esac
 
       # The SDK the build asks for: compileSdk 35, build-tools 35.0.0. The image usually has
@@ -116,13 +120,13 @@ jobs:
       - run:
           name: Checksums and certificate
           command: |
-            APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+            APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1 || true)
             echo "apk: $APK"
             ls -l "$APK"
             TOOLS=$(ls -d "${ANDROID_HOME:-/opt/android/sdk}"/build-tools/* | sort -V | tail -1)
             echo "build-tools: $TOOLS"
-            "$TOOLS/apksigner" verify --print-certs "$APK" | head -5
-            "$TOOLS/aapt2" dump badging "$APK" | head -1
+            "$TOOLS/apksigner" verify --print-certs "$APK" | head -5 || true
+            "$TOOLS/aapt2" dump badging "$APK" | head -1 || true
             sha256sum "$APK" | tee sha256.txt
             mkdir -p artifacts
             cp "$APK" artifacts/
