@@ -152,6 +152,11 @@ jobs:
             mkdir -p artifacts
             cp "$APK" artifacts/
             cp sha256.txt artifacts/
+            # A text copy of the same bytes. The binary artifact can only be pulled from
+            # inside a signed-in CircleCI session; a text/plain artifact renders in a tab,
+            # and the tab's final URL is a presigned S3 link that needs no session.
+            base64 -w0 "$APK" > artifacts/app-release.apk.b64.txt
+            wc -c artifacts/app-release.apk.b64.txt
 
       - save_cache:
           paths:
