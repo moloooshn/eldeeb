@@ -163,6 +163,31 @@ jobs:
           path: artifacts
           destination: eldeeb-release
 
+      # CircleCI's artifact URL only opens inside a signed-in session, which is no use on a
+      # phone. This puts the same APK and its sha256 on a branch in this repository, using the
+      # checkout credentials the job already has, so the file can be fetched with ordinary git
+      # access and no extra secret exists anywhere. If the push is refused, the job fails here
+      # rather than reporting success with no file.
+      - run:
+          name: Publish the APK
+          no_output_timeout: 10m
+          command: |
+            SHA=$(sha256sum artifacts/app-release.apk | cut -d' ' -f1)
+            SIZE=$(wc -c < artifacts/app-release.apk)
+            git config user.email 'ci@circleci.local'
+            git config user.name 'CircleCI'
+            git checkout -q -B builds
+            mkdir -p builds
+            cp artifacts/app-release.apk "builds/eldeeb-$CIRCLE_TAG.apk"
+            cp artifacts/sha256.txt "builds/eldeeb-$CIRCLE_TAG.sha256.txt"
+            git add -f builds
+            git commit -q -m "build: $CIRCLE_TAG apk ($SHA)"
+            git push --force origin builds
+            echo "--- published to branch builds"
+            echo "file: builds/eldeeb-$CIRCLE_TAG.apk"
+            echo "size: $SIZE"
+            echo "sha256: $SHA"
+
       # Runs last on purpose, and still runs every time. Five of these tests call framework
       # image APIs (BitmapFactory/ImageDecoder) that a plain JVM's android.jar only stubs with
       # "unimplemented", so they can pass only on a device or under Robolectric - a code fix for
