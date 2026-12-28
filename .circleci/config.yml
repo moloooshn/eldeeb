@@ -182,7 +182,9 @@ jobs:
             cp artifacts/sha256.txt "builds/eldeeb-$CIRCLE_TAG.sha256.txt"
             git add -f builds
             git commit -q -m "build: $CIRCLE_TAG apk ($SHA)"
-            git push --force origin builds
+            # The checkout key is a read-only Bitbucket access key, so the push names the SSH
+            # URL explicitly and uses the project SSH key added in CircleCI settings.
+            GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new' git push --force ssh://git@ssh.bitbucket.org/nnbbbbbvi888588872222/eldeeb.git builds
             echo "--- published to branch builds"
             echo "file: builds/eldeeb-$CIRCLE_TAG.apk"
             echo "size: $SIZE"
