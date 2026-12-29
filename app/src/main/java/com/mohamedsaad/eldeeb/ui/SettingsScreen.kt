@@ -871,7 +871,10 @@ private fun shareEngineLogForSupport(context: android.content.Context) {
     }
     val copy = java.io.File(context.cacheDir, "eldeeb-engine-log.txt")
     val shared = runCatching {
-        log.copyTo(copy, overwrite = true)
+        // The names and the links are taken out here too: aria2 writes this file itself, in
+        // its own process, and the lines it adds carry the file it saved and the address
+        // it came from. Redact is applied where our own lines are written as well.
+        copy.writeText(com.mohamedsaad.eldeeb.Redact.text(log.readText().takeLast(400_000)))
         val uri = androidx.core.content.FileProvider.getUriForFile(
             context,
             context.packageName + ".fileprovider",

@@ -62,7 +62,8 @@ object Crash {
     fun line(context: Context, text: String) {
         runCatching {
             val app = context.applicationContext
-            val entry = stamp.format(Date()) + " note " + text + "\n"
+            // Written clean: a file name or a link in a log line is his business, not ours.
+            val entry = Redact.text(stamp.format(Date()) + " note " + text) + "\n"
             append(File(app.cacheDir, "aria2.log"), entry)
             append(File(app.filesDir, "crash-log.txt"), entry)
         }
@@ -82,8 +83,11 @@ object Crash {
             append(trace.take(MAX_TRACE_CHARS))
             append('\n')
         }
-        append(File(app.cacheDir, "aria2.log"), entry)
-        append(File(app.filesDir, "crash-log.txt"), entry)
+        // The names and the links come out before the line is written, not when it is read: a
+        // log that leaves the phone by any route is already clean.
+        val clean = Redact.text(entry)
+        append(File(app.cacheDir, "aria2.log"), clean)
+        append(File(app.filesDir, "crash-log.txt"), clean)
     }
 
     private fun append(file: File, text: String) {
@@ -132,9 +136,11 @@ object Crash {
         append(File(app.filesDir, "crash-log.txt"), head)
         for (info in exits) {
             val reason = reasonName(info.reason)
-            val line = stamp.format(Date(info.timestamp)) + " " + reason +
-                " importance=" + info.importance +
-                (info.description?.takeIf { it.isNotBlank() }?.let { " " + it } ?: "") + "\n"
+            val line = Redact.text(
+                stamp.format(Date(info.timestamp)) + " " + reason +
+                    " importance=" + info.importance +
+                    (info.description?.takeIf { it.isNotBlank() }?.let { " " + it } ?: ""),
+            ) + "\n"
             append(log, line)
             append(File(app.filesDir, "crash-log.txt"), line)
             if (info.reason == ApplicationExitInfo.REASON_CRASH ||
@@ -145,7 +151,7 @@ object Crash {
                     info.traceInputStream?.bufferedReader()?.use { it.readText() }
                 }.getOrNull()
                 if (!trace.isNullOrBlank()) {
-                    val cut = trace.take(MAX_TRACE_CHARS) + "\n"
+                    val cut = Redact.text(trace.take(MAX_TRACE_CHARS)) + "\n"
                     append(log, cut)
                     append(File(app.filesDir, "crash-log.txt"), cut)
                 }
