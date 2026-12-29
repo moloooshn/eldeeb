@@ -119,6 +119,14 @@ fun PillChip(
     modifier: Modifier = Modifier,
     count: Int? = null,
     glyph: Glyph? = null,
+    /**
+     * Colour the label and the count even when the chip is not the chosen one.
+     *
+     * The download filters are the case it exists for: he asked for a colour per state, and a
+     * chip that only colours itself once it is selected tells him nothing while he reads the
+     * list. Everything else keeps the quiet unselected look.
+     */
+    tintAlways: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -126,7 +134,11 @@ fun PillChip(
             .background(if (selected) accent.copy(alpha = 0.10f) else Color.Transparent)
             .border(
                 width = 1.dp,
-                color = if (selected) accent.copy(alpha = 0.65f) else Color(0xFF22303C),
+                color = when {
+                    selected -> accent.copy(alpha = 0.65f)
+                    tintAlways -> accent.copy(alpha = 0.40f)
+                    else -> Color(0xFF22303C)
+                },
                 shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick)
@@ -141,14 +153,20 @@ fun PillChip(
                 text = label,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) accent else DeebMuted,
+                color = if (selected) accent else if (tintAlways) accent.copy(alpha = 0.88f) else DeebMuted,
             )
             if (count != null) {
                 Spacer(Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) accent.copy(alpha = 0.18f) else Color(0xFF1B2E46))
+                        .background(
+                            when {
+                                selected -> accent.copy(alpha = 0.18f)
+                                tintAlways -> accent.copy(alpha = 0.12f)
+                                else -> Color(0xFF1B2E46)
+                            },
+                        )
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 ) {
                     Text(
@@ -156,7 +174,7 @@ fun PillChip(
                         style = TabularNumbers,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (selected) accent else DeebMuted,
+                        color = if (selected) accent else if (tintAlways) accent.copy(alpha = 0.88f) else DeebMuted,
                     )
                 }
             }

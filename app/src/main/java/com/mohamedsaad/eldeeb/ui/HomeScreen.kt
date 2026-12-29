@@ -245,6 +245,13 @@ fun HomeScreen(
             if (state.waitingForWifi) {
                 InfoCard(Strings.get(R.string.home_wifi_note))
             }
+            // The app died at some point and the reason is in the log, which only helps if he
+            // sends it. One line on the screen is the whole ask.
+            val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+            val lastCrash = remember { com.mohamedsaad.eldeeb.Crash.lastFatal(appContext) }
+            if (lastCrash != null) {
+                InfoCard(Strings.get(R.string.home_crash_banner))
+            }
 
             if (state.items.isEmpty() && state.history.isEmpty() && state.engineError == null) {
                 EmptyState(
@@ -358,6 +365,19 @@ private enum class Filter(@androidx.annotation.StringRes val labelRes: Int) {
     /** Read at the moment it is drawn: an enum keeps its value, a language does not. */
     val label: String get() = Strings.get(labelRes)
 
+    /**
+     * The colour of this state, as he asked for it: running is green, failed is red, paused is
+     * yellow, and finished is the app's own turquoise.
+     */
+    val tint: Color
+        get() = when (this) {
+            All -> DeebMuted
+            Running -> DeebOk
+            Paused -> DeebWarn
+            Done -> DeebAccent
+            Failed -> DeebDanger
+        }
+
     fun accepts(item: DownloadItem): Boolean = when (this) {
         All -> true
         Running -> item.status == DownloadItem.Status.ACTIVE ||
@@ -381,11 +401,13 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Filter.entries.forEach { f ->
-            val danger = f == Filter.Failed && selected == f
             PillChip(
                 label = f.label,
                 selected = selected == f,
-                accent = if (danger) DeebDanger else DeebAccent,
+                // The colour belongs to the state, not to the selection: he reads the row of
+                // chips to know what is in the list before he taps anything.
+                accent = f.tint,
+                tintAlways = true,
                 count = items.count { f.accepts(it) },
                 onClick = { onSelect(f) },
                 modifier = Modifier.weight(1f),
@@ -531,7 +553,7 @@ private fun DownloadCard(
     onDetails: () -> Unit,
 ) {
     val failed = item.status == DownloadItem.Status.ERROR
-    val accent = if (failed) DeebDanger else DeebAccent
+    val accent = statusColor(item)
     val problem = rejected ?: item.error
 
     GroupCard(
@@ -614,7 +636,9 @@ private fun DownloadCard(
                 Text(
                     text = Bidi.auto(statusText(item, problem)),
                     fontSize = 12.sp,
-                    color = if (failed) DeebDanger else DeebMuted,
+                    // The state carries its colour on the row as well: green while bytes arrive,
+                    // yellow when it is stopped, red when it broke, turquoise when it is done.
+                    color = statusColor(item),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -668,6 +692,22 @@ private fun DownloadCard(
             }
         }
     }
+}
+
+/**
+ * One colour per state, the way he asked for it: running is green, failed is red, paused is
+ * yellow, and finished is the app's own turquoise.
+ */
+private fun statusColor(item: DownloadItem): Color = when (item.status) {
+    DownloadItem.Status.ERROR -> DeebDanger
+    DownloadItem.Status.PAUSED -> DeebWarn
+    DownloadItem.Status.COMPLETE -> DeebAccent
+    DownloadItem.Status.ACTIVE,
+    DownloadItem.Status.WAITING,
+    DownloadItem.Status.VERIFYING,
+    DownloadItem.Status.SEEDING,
+    -> DeebOk
+    DownloadItem.Status.REMOVED -> DeebMuted
 }
 
 /** A small state chip on a card: what kind of file it is and where it ended up. */
