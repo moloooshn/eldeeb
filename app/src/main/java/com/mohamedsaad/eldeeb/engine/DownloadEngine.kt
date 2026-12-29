@@ -66,7 +66,7 @@ data class EngineState(
 class DownloadEngine(
     private val context: Context,
     private val settingsStore: SettingsStore,
-    private val history: DownloadHistory = DownloadHistory(context),
+    private val history: DownloadHistory = DownloadHistory(File(context.filesDir, "download-history.json")),
 ) {
 
     /** Set when the engine has no usable trust store: every HTTPS row then says why. */
@@ -77,6 +77,21 @@ class DownloadEngine(
     private val recorded = HashSet<String>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * The downloads that are not finished, on disk.
+     *
+     * aria2 has a session file of its own, but a stream the app assembles from pieces and a
+     * file a page made in memory had no record anywhere except the three maps below - which
+     * die with the process. Thirty megabytes and no row was the result. This is the row.
+     */
+    private val activeStore = ActiveStore(File(context.filesDir, "active-downloads.json"))
+
+    /** Rows read back at launch, put into the list once aria2 has answered. */
+    private var restorePending: List<ActiveRow> = emptyList()
+    private var restored = false
+    private var lastActiveWrite = 0L
+    private var lastActiveSignature = ""
     /** Files a web page produced in memory; they never touch aria2. */
     private val blobs = java.util.concurrent.ConcurrentHashMap<String, BlobDownload>()
 
@@ -135,6 +150,7 @@ class DownloadEngine(
 
     fun startIfNeeded() {
         history.load()
+        restorePending = runCatching { activeStore.load() }.getOrDefault(emptyList())
         watchNetwork()
         _state.value = _state.value.copy(history = history.records.value)
         if (_state.value.running || booting) return
@@ -227,6 +243,13 @@ class DownloadEngine(
     }
 
     private fun fail(message: String) {
+        // The engine is dead, but the rows that were running when it died are still on disk.
+        // Showing them paused is the honest picture: the bytes are there, and the engine
+        // coming back is all a resume needs.
+        if (!restored) {
+            restored = true
+            runCatching { adopt(emptyList()) }
+        }
         booting = false
         _state.value = _state.value.copy(
             running = false,
@@ -297,6 +320,10 @@ class DownloadEngine(
             }
 
             val items = runCatching { snapshot(rpc) }.getOrElse { emptyList() }
+            if (!restored) {
+                restored = true
+                adopt(items)
+            }
             retryRefusedHandshakes(items)
             retryAfterHandshakeFailure(items, rpc, settings)
             recordHistory(items)
@@ -323,8 +350,179 @@ class DownloadEngine(
                 unlimitedNow = unlimitedNow(settings),
                 notices = notices.toMap(),
             )
+            persistActive(_state.value.items)
             delay(700)
         }
+    }
+
+    /**
+     * Puts back the rows that were running when the process died, and adopts what is on disk.
+     *
+     * aria2 restores its own queue from its session file, so a download it was running comes
+     * back by itself. What it cannot restore is the app's own work: a stream assembled from
+     * pieces, a file a page made in memory. Those rows are read back here, pointing at the
+     * bytes that are still on the phone, and they come back paused - a resume carries on from
+     * the piece that was in flight, not from the first one.
+     *
+     * Then the folder itself is read. A partial with no row pointing at it is invisible: it
+     * sits in the app's own private directory, which no file manager or gallery shows. Rather
+     * than delete it, the row is rebuilt from it, so the bytes are visible and can be finished.
+     */
+    private fun adopt(items: List<DownloadItem>) {
+        val liveIds = items.map { it.gid }.toHashSet()
+        val liveNames = items.map { it.dir + "/" + it.name }.toHashSet()
+        for (row in restorePending) {
+            val sameFile = (row.dir + "/" + row.name) in liveNames
+            if (row.id in liveIds || sameFile) {
+                // aria2 already has it: keep its address, which aria2 cannot give back.
+                if (row.url.isNotBlank()) {
+                    urlByGid[row.id] = row.url
+                    urlByAria2Gid[row.id] = row.url
+                }
+                continue
+            }
+            if (row.url.isNotBlank()) urlByGid[row.id] = row.url
+            when (row.kind) {
+                ActiveRow.Kind.HLS -> {
+                    // Only if the pieces are still there: a row with nothing behind it would
+                    // offer a resume that has nothing to resume from.
+                    val workDir = File(downloadDir, ".hls-" + row.id)
+                    if (workDir.exists()) hlsStreams[row.id] = HlsDownload(
+                        gid = row.id,
+                        url = row.url,
+                        baseName = row.name.substringBeforeLast('.'),
+                        dir = downloadDir,
+                        workDir = workDir,
+                        headers = row.headers,
+                    ).apply {
+                        status = DownloadItem.Status.PAUSED
+                        name = row.name
+                        doneBytes = row.doneBytes
+                        totalBytes = row.totalBytes
+                        speedBps = 0L
+                    }
+                }
+                else -> fallbacks[row.id] = DownloadItem(
+                    gid = row.id,
+                    name = row.name,
+                    totalBytes = row.totalBytes,
+                    doneBytes = row.doneBytes,
+                    speedBps = 0L,
+                    status = DownloadItem.Status.PAUSED,
+                    connections = 0,
+                    sources = 0,
+                    dir = row.dir,
+                    error = null,
+                    isTorrent = false,
+                    isSingleServer = true,
+                    seeders = 0,
+                )
+            }
+        }
+        restorePending = emptyList()
+        adoptFromDisk(liveIds)
+        emitHls()
+        emitFallbacks()
+    }
+
+    /** Rows for whatever is sitting in the download folder with nothing pointing at it. */
+    private fun adoptFromDisk(liveIds: Set<String>) {
+        val files = runCatching { downloadDir.listFiles()?.toList().orEmpty() }.getOrDefault(emptyList())
+        val named = (_state.value.items.map { it.name } + fallbacks.values.map { it.name }).toHashSet()
+        for (entry in files) {
+            if (entry.isDirectory && entry.name.startsWith(".hls-")) {
+                val gid = entry.name.removePrefix(".hls-")
+                if (gid in liveIds || hlsStreams.containsKey(gid)) continue
+                val joined = runCatching {
+                    entry.listFiles()?.firstOrNull { it.isFile && !it.name.startsWith("seg-") }
+                }.getOrNull() ?: continue
+                if (joined.name in named) continue
+                hlsStreams[gid] = HlsDownload(
+                    gid = gid,
+                    url = "",
+                    baseName = joined.name.substringBeforeLast('.'),
+                    dir = downloadDir,
+                    workDir = entry,
+                    headers = emptyMap(),
+                ).apply {
+                    status = DownloadItem.Status.PAUSED
+                    name = joined.name
+                    doneBytes = joined.length()
+                    totalBytes = 0L
+                    speedBps = 0L
+                }
+                continue
+            }
+            // aria2's own control file: the partial is <name> with <name>.aria2 beside it.
+            if (!entry.isFile || !entry.name.endsWith(".aria2")) continue
+            val name = entry.name.removeSuffix(".aria2")
+            if (name in named || name in liveIds) continue
+            val partial = File(downloadDir, name)
+            if (!partial.exists()) continue
+            val gid = "orphan-" + name.hashCode().toUInt().toString(16)
+            if (gid in liveIds) continue
+            fallbacks[gid] = DownloadItem(
+                gid = gid,
+                name = name,
+                totalBytes = 0L,
+                doneBytes = partial.length(),
+                speedBps = 0L,
+                status = DownloadItem.Status.PAUSED,
+                connections = 0,
+                sources = 0,
+                dir = downloadDir.absolutePath,
+                error = null,
+                isTorrent = false,
+                isSingleServer = true,
+                seeders = 0,
+            )
+        }
+    }
+
+    /**
+     * Writes the in-flight list now.
+     *
+     * Called on every poll, and once more from the crash handler before the process goes: a
+     * row that is in memory when the process dies is a row he has lost, and the point of the
+     * file is that it is already on disk by then.
+     */
+    private fun persistActive(items: List<DownloadItem>, force: Boolean = false) {
+        val live = items.filter {
+            it.status == DownloadItem.Status.ACTIVE ||
+                it.status == DownloadItem.Status.WAITING ||
+                it.status == DownloadItem.Status.PAUSED ||
+                it.status == DownloadItem.Status.VERIFYING
+        }
+        val signature = live.joinToString("|") {
+            it.gid + ":" + it.status + ":" + (it.doneBytes / 262144L) + ":" + it.totalBytes
+        }
+        val now = System.currentTimeMillis()
+        if (!force && signature == lastActiveSignature && now - lastActiveWrite < 5_000L) return
+        lastActiveSignature = signature
+        lastActiveWrite = now
+        val rows = live.map { item ->
+            ActiveRow(
+                id = item.gid,
+                url = urlByGid[item.gid].orEmpty(),
+                name = item.name,
+                dir = item.dir,
+                kind = when {
+                    item.isHls -> ActiveRow.Kind.HLS
+                    item.isBlob -> ActiveRow.Kind.BLOB
+                    else -> ActiveRow.Kind.ARIA2
+                },
+                doneBytes = item.doneBytes,
+                totalBytes = item.totalBytes,
+                headers = hlsStreams[item.gid]?.headers.orEmpty(),
+                updatedAt = now,
+            )
+        }
+        runCatching { activeStore.save(rows) }
+    }
+
+    /** The crash handler calls this: the list is on disk before the process goes. */
+    fun flushActive() {
+        persistActive(_state.value.items, force = true)
     }
 
     /** The HTTP status inside a raw failure line, when the line carries one. */

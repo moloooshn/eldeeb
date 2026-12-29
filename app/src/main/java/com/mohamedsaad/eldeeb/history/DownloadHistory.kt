@@ -1,12 +1,12 @@
 package com.mohamedsaad.eldeeb.history
 
-import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 /** One download that is over, as it stays in the list after the engine forgets it. */
 data class DownloadRecord(
@@ -40,9 +40,10 @@ data class DownloadRecord(
  * It is a plain JSON file in the app's files directory: a few hundred rows, written only when
  * a download ends, so there is nothing here worth a database.
  */
-class DownloadHistory(private val context: Context) {
+class DownloadHistory(private val file: File) {
 
-    private val file = File(context.filesDir, "download-history.json")
+    /** Set when the file on disk could not be read at all: it is backed up before any write. */
+    private var unreadable = false
     private val _records = MutableStateFlow<List<DownloadRecord>>(emptyList())
     val records: StateFlow<List<DownloadRecord>> = _records.asStateFlow()
 
@@ -78,13 +79,74 @@ class DownloadHistory(private val context: Context) {
         }
     }
 
+    /**
+     * The file is read row by row, and a row that cannot be read is skipped rather than taking
+     * the whole list with it.
+     *
+     * The old version parsed the file as one array: a crash in the middle of a write left it
+     * truncated, the parse threw, and load() answered with an empty list. The next download
+     * then wrote that empty list back over the file, so one bad write lost every download he
+     * had ever finished. A file that was cut short still holds whole rows, so they are taken.
+     */
     private fun read(): List<DownloadRecord> {
         if (!file.exists()) return emptyList()
-        val array = JSONArray(file.readText())
-        return (0 until array.length()).mapNotNull { index ->
-            val row = array.optJSONObject(index) ?: return@mapNotNull null
+        val text = file.readText()
+        if (text.isBlank()) return emptyList()
+        val rows = runCatching { parse(text) }.getOrElse { recover(text) }
+        if (rows.isEmpty()) unreadable = true
+        return rows
+    }
+
+    private fun parse(text: String): List<DownloadRecord> {
+        val array = JSONArray(text)
+        return (0 until array.length()).mapNotNull { index -> record(array.optJSONObject(index)) }
+    }
+
+    /** Whole records out of a file that was cut short by a crash. */
+    private fun recover(text: String): List<DownloadRecord> {
+        val out = ArrayList<DownloadRecord>()
+        var depth = 0
+        var start = -1
+        var inString = false
+        var escaped = false
+        for (index in text.indices) {
+            val c = text[index]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
+                }
+                continue
+            }
+            when (c) {
+                '"' -> inString = true
+                '{' -> {
+                    if (depth == 0) start = index
+                    depth++
+                }
+                '}' -> {
+                    if (depth > 0) depth--
+                    if (depth == 0 && start >= 0) {
+                        runCatching { JSONObject(text.substring(start, index + 1)) }
+                            .getOrNull()
+                            ?.let { record(it) }
+                            ?.let { out += it }
+                        start = -1
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun record(row: JSONObject?): DownloadRecord? {
+        if (row == null) return null
+        val id = row.optString("id")
+        if (id.isBlank()) return null
+        return runCatching {
             DownloadRecord(
-                id = row.optString("id"),
+                id = id,
                 name = row.optString("name"),
                 url = row.optString("url"),
                 dir = row.optString("dir"),
@@ -99,7 +161,7 @@ class DownloadHistory(private val context: Context) {
                 rawError = row.optString("rawError").takeIf { it.isNotBlank() },
                 httpStatus = row.optInt("httpStatus", 0).takeIf { it > 0 },
             )
-        }
+        }.getOrNull()
     }
 
     private fun write(records: List<DownloadRecord>) {
@@ -122,7 +184,23 @@ class DownloadHistory(private val context: Context) {
                 },
             )
         }
-        file.writeText(array.toString())
+        // Written to a temp file and renamed over the real one: a crash in the middle of this
+        // leaves the previous list intact instead of half a file that cannot be read.
+        if (unreadable && file.exists()) {
+            runCatching { file.copyTo(File(file.parentFile, file.name + ".broken"), overwrite = true) }
+            unreadable = false
+        }
+        val temp = File(file.parentFile, file.name + ".tmp")
+        runCatching {
+            FileOutputStream(temp).use { out ->
+                out.write(array.toString().toByteArray(Charsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+        }.onFailure { return }
+        if (temp.renameTo(file)) return
+        runCatching { file.writeText(array.toString()) }
+        temp.delete()
     }
 
     companion object {
