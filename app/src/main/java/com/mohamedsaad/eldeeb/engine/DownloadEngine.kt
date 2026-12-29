@@ -3,6 +3,7 @@ package com.mohamedsaad.eldeeb.engine
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import com.mohamedsaad.eldeeb.BuildConfig
 import com.mohamedsaad.eldeeb.PlainError
 import com.mohamedsaad.eldeeb.R
 import com.mohamedsaad.eldeeb.files.FileSaver
@@ -141,6 +142,9 @@ class DownloadEngine(
     @Volatile
     private var booting = false
 
+    /** One restart per process when the engine reports it could not read the trust store. */
+    private val trustRetried = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private val downloadDir: File by lazy {
         val external = context.getExternalFilesDir("downloads")
         (external ?: File(context.filesDir, "downloads")).apply { mkdirs() }
@@ -202,6 +206,16 @@ class DownloadEngine(
             seedRatio = settings.torrentSeedRatio,
         )
 
+        // The log outlives the app and is the only witness of what the engine did, so it says
+        // which build wrote it and whether the trust store loaded. Without this, a log from a
+        // phone is a wall of NOTICE lines that names no version.
+        runCatching {
+            logFile.appendText(
+                "eldeeb " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") starting, " +
+                    "CA bundle: " + (CaBundle.lastSummary ?: CaBundle.lastProblem ?: "none") + "\n",
+            )
+        }
+
         // aria2 refuses an --input-file that is not there, so the first run gets an empty one.
         runCatching {
             config.sessionFile.parentFile?.mkdirs()
@@ -243,6 +257,41 @@ class DownloadEngine(
         pollJob = scope.launch { pollLoop() }
     }
 
+    /**
+     * aria2 could not read the trust store.
+     *
+     * The file is rewritten from the shipped bundle and the engine is restarted once, because
+     * an engine with no trust anchors is worse than a slow start: every HTTPS row would fail
+     * with a handshake error that blames the server. One retry per process, and if it fails
+     * again the row says so with aria2's own line instead of pretending.
+     */
+    private fun onTrustStoreFailed() {
+        if (!trustRetried.compareAndSet(false, true)) return
+        scope.launch {
+            val bundle = withContext(Dispatchers.IO) { CaBundle.ensure(context) }
+            if (bundle == null) {
+                trustProblem = Strings.get(R.string.err_no_trust_store, CaBundle.lastProblem.orEmpty())
+                _state.value = _state.value.copy(engineError = trustProblem)
+                return@launch
+            }
+            engineLines.addLast("trust store reloaded: " + (CaBundle.lastSummary ?: "?"))
+            restartEngine()
+        }
+    }
+
+    /** Stops the engine and starts it again against the bundle that was just written. */
+    private suspend fun restartEngine() {
+        pollJob?.cancel()
+        pollJob = null
+        client = null
+        runCatching { process?.destroy() }
+        process = null
+        outputJob?.cancel()
+        _state.value = _state.value.copy(running = false, starting = true)
+        delay(700)
+        boot()
+    }
+
     private fun fail(message: String) {
         // The engine is dead, but the rows that were running when it died are still on disk.
         // Showing them paused is the honest picture: the bytes are there, and the engine
@@ -267,6 +316,10 @@ class DownloadEngine(
                     if (engineLines.size > 40) engineLines.removeFirst()
                     engineLines.addLast(line)
                     _state.value = _state.value.copy(lastEngineLine = line)
+                    // The engine could not read the file it was given. It does not stop: it
+                    // carries on with an empty trust store, which fails every HTTPS download
+                    // with a handshake error that names the server and not the real cause.
+                    if (line.contains("Failed to load trusted CA certificates")) onTrustStoreFailed()
                 }
             }
         }
@@ -378,7 +431,7 @@ class DownloadEngine(
                 // aria2 already has it: keep its address, which aria2 cannot give back.
                 if (row.url.isNotBlank()) {
                     urlByGid[row.id] = row.url
-                    urlByAria2Gid[row.id] = row.url
+                    urlByAriaGid[row.id] = row.url
                 }
                 continue
             }
