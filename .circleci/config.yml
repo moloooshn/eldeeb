@@ -254,6 +254,14 @@ jobs:
           destination: test-results
           when: always
 
+      # The remux test leaves the MP4 it produced here. The container has to be judged by
+      # something outside this repository: an artifact can be pulled and opened in a player,
+      # a green test cannot.
+      - store_artifacts:
+          path: app/build/remux-out
+          destination: remux-out
+          when: always
+
 workflows:
   release-on-demand:
     jobs:
