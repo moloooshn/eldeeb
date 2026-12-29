@@ -113,17 +113,30 @@ object CaBundle {
         return true
     }
 
-    /** How many certificates actually parse out of these bytes. Zero means unusable. */
-    fun countCertificates(bytes: ByteArray): Int = runCatching {
-        val factory = java.security.cert.CertificateFactory.getInstance("X.509")
-        val input = java.io.ByteArrayInputStream(bytes)
+    /**
+     * How many certificates actually parse out of these bytes. Zero means unusable.
+     *
+     * Each block is decoded and parsed on its own rather than by walking one stream: a
+     * CertificateFactory's tolerance for the text between blocks (Mozilla's bundle is full of
+     * comments) differs between the phone's provider and the one on a build machine, and a
+     * count that changes with the JDK is not a count.
+     */
+    fun countCertificates(bytes: ByteArray): Int {
+        val text = String(bytes, Charsets.ISO_8859_1)
+        val blocks = Regex("-----BEGIN CERTIFICATE-----([\\s\\S]*?)-----END CERTIFICATE-----").findAll(text)
         var count = 0
-        while (true) {
-            val certificate = runCatching { factory.generateCertificate(input) }.getOrNull() ?: break
-            count++
+        for (block in blocks) {
+            val base64 = block.groupValues[1].replace(Regex("\\s"), "")
+            if (base64.isEmpty()) continue
+            val der = runCatching { java.util.Base64.getDecoder().decode(base64) }.getOrNull() ?: continue
+            val parsed = runCatching {
+                java.security.cert.CertificateFactory.getInstance("X.509")
+                    .generateCertificate(java.io.ByteArrayInputStream(der))
+            }.isSuccess
+            if (parsed) count++
         }
-        count
-    }.getOrDefault(0)
+        return count
+    }
 
     /** The PEM armour every certificate in the bundle must carry, for the tests to check. */
     fun beginsAndEndsAsPem(bytes: ByteArray): Boolean {

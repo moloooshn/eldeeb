@@ -22,8 +22,18 @@ import java.io.File
  */
 class CaBundleTest {
 
-    /** Gradle runs the tests with the module directory as the working directory. */
-    private fun asset(): File = File("src/main/assets/cacert.pem")
+    /** The asset, wherever the test runner's working directory happens to be. */
+    private fun asset(): File {
+        val cwd = File(System.getProperty("user.dir") ?: ".")
+        val candidates = listOf(
+            File(cwd, "src/main/assets/cacert.pem"),
+            File(cwd, "app/src/main/assets/cacert.pem"),
+            File("src/main/assets/cacert.pem"),
+            File("app/src/main/assets/cacert.pem"),
+        )
+        return candidates.firstOrNull { it.isFile && it.length() > 0L }
+            ?: throw AssertionError("cacert.pem not found from " + cwd.absolutePath)
+    }
 
     @Test
     fun theShippedBundleIsAWholePemBundle() {
@@ -90,7 +100,7 @@ class CaBundleTest {
 
         val file = CaBundle.prepare(bytes, target)
 
-        assertNotNull(CaBundle.lastProblem, file)
+        assertNotNull("the bundle was refused: " + CaBundle.lastProblem, file)
         assertEquals(bytes.size, target.readBytes().size)
         assertTrue(!File(target.parentFile, target.name + ".tmp").exists())
         target.delete()
