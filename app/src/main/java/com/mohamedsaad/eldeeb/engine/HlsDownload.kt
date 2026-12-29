@@ -44,6 +44,10 @@ class HlsDownload(
     @Volatile
     var cancelRequested: Boolean = false
 
+    /** A plain sentence for the row: not a failure, but not nothing either. */
+    @Volatile
+    var note: String? = null
+
     fun item(): DownloadItem = DownloadItem(
         gid = gid,
         name = name,
@@ -56,6 +60,7 @@ class HlsDownload(
         sources = 0,
         dir = dir.absolutePath,
         error = error,
+        note = note,
         isTorrent = false,
         isSingleServer = true,
         seeders = 0,

@@ -29,6 +29,12 @@ data class DownloadItem(
     val isBlob: Boolean = false,
     /** An HLS stream the app assembles itself: a playlist, not a file, so not an aria2 gid. */
     val isHls: Boolean = false,
+    /**
+     * Something the row has to say that is not a failure: the file came down as a transport
+     * stream and stayed one, because the rewrapping did not finish. A note, not an error -
+     * "failed with" on a finished download would be a lie.
+     */
+    val note: String? = null,
 ) {
     enum class Status { ACTIVE, WAITING, PAUSED, COMPLETE, ERROR, REMOVED, VERIFYING, SEEDING }
 

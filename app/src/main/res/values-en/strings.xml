@@ -436,6 +436,7 @@ or start from the browser. The download begins right away.</string>
     <string name="msg_tls_midway">The server refused the secure connection part way. Retried with 4 connections instead of 16.</string>
     <string name="msg_split_ceiling">Extra parts only cut the file into more pieces; they do not open more connections.</string>
     <string name="msg_ad_link">This is an advert or a thumbnail link, not the film.</string>
+    <string name="msg_remux_kept_ts">The file came down, but it is still a .ts: that one will not open in the gallery. Try it again, or play it in a player that reads .ts.</string>
     <string name="msg_stream_stopped">The stream stopped before it finished. Try continuing from the same place.</string>
     <string name="err_playlist_no_segments">The playlist has no segments</string>
     <string name="err_drm">This film is DRM protected and does not download as a file</string>

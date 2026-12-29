@@ -9,6 +9,7 @@ import com.mohamedsaad.eldeeb.files.FileSaver
 import com.mohamedsaad.eldeeb.hls.HlsDrmException
 import com.mohamedsaad.eldeeb.hls.HlsFetcher
 import com.mohamedsaad.eldeeb.hls.HlsInspect
+import com.mohamedsaad.eldeeb.hls.TsRemux
 import com.mohamedsaad.eldeeb.history.DownloadHistory
 import com.mohamedsaad.eldeeb.history.DownloadRecord
 import com.mohamedsaad.eldeeb.net.MediaTypes
@@ -1036,12 +1037,32 @@ private fun sniffFinished(items: List<DownloadItem>) {
         return gid
     }
 
+    /**
+     * The downloaded stream, as an MP4 when it came down as a transport stream.
+     *
+     * The .ts is kept if the rewrapping fails or produces nothing: a file that plays in some
+     * players is worth more than no file, and the row says which one he has.
+     */
+    private fun rewrap(downloaded: File, stream: HlsDownload): File {
+        if (!downloaded.name.endsWith(".ts", ignoreCase = true)) return downloaded
+        val target = File(downloaded.parentFile, downloaded.name.substringBeforeLast('.') + ".mp4")
+        val result = runCatching { TsRemux.remux(downloaded, target) }.getOrNull()
+        if (result != null && result.videoSamples > 0) {
+            downloaded.delete()
+            return target
+        }
+        target.delete()
+        stream.note = Strings.get(R.string.msg_remux_kept_ts)
+        return downloaded
+    }
+
     /** Runs (or carries on with) one HLS stream. Pieces already on disk are not fetched again. */
     private fun launchHls(stream: HlsDownload) {
         if (stream.job?.isActive == true) return
         stream.cancelRequested = false
         stream.status = DownloadItem.Status.ACTIVE
         stream.error = null
+        stream.note = null
         stream.workDir.mkdirs()
         val headersFor: (String) -> Map<String, String> = { target ->
             val merged = LinkedHashMap<String, String>()
@@ -1096,7 +1117,12 @@ private fun sniffFinished(items: List<DownloadItem>) {
                         }
                     }
                 }
-                val built = withContext(Dispatchers.IO) { fetcher.fetch(stream.url, stream.baseName) }
+                val fetched = withContext(Dispatchers.IO) { fetcher.fetch(stream.url, stream.baseName) }
+                // A transport stream does not open in the phone's gallery: the pieces came down
+                // as .ts, and the same bytes rewrapped as MP4 do. Only a .ts is rewritten - an
+                // fMP4 stream already is an MP4 - and a rewrapping that fails keeps the .ts
+                // and says so, rather than handing back a file that opens to nothing.
+                val built = withContext(Dispatchers.IO) { rewrap(fetched, stream) }
                 val target = withContext(Dispatchers.IO) {
                     val free = UniqueName.free(downloadDir, built.name)
                     val moved = File(downloadDir, free)

@@ -433,6 +433,7 @@
     <string name="msg_tls_midway">السيرفر رفض الاتصال الآمن في النص. جربت تاني بـ 4 اتصالات بدل 16.</string>
     <string name="msg_split_ceiling">والأرقام الزيادة بتقسّم الملف لأجزاء أكتر بس مش بتفتح اتصالات زيادة.</string>
     <string name="msg_ad_link">ده رابط إعلان أو صور مصغّرة، مش الفيلم.</string>
+    <string name="msg_remux_kept_ts">نزل الملف، بس لسه بصيغة .ts: الملف ده مش هيتفتح في المعرض. جرّب تنزّله تاني أو شغّله بمشغّل بيقرا .ts.</string>
     <string name="msg_stream_stopped">البث وقف قبل ما يخلص. جرّب تكمّل من نفس المكان.</string>
     <string name="err_playlist_no_segments">قائمة البث مفيهاش أجزاء</string>
     <string name="err_drm">الفيلم ده محمي بـ DRM، ومش بينزل كملف</string>

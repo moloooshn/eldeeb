@@ -1016,6 +1016,9 @@ private fun sizeLine(item: DownloadItem): String = when {
 
 private fun statusText(item: DownloadItem, problem: String?): String {
     if (problem != null) return Strings.get(R.string.home_failed_with, problem)
+    // A finished download can still have something to say; it is not a failure and must not
+    // be dressed as one.
+    item.note?.let { return it }
     return when (item.status) {
         DownloadItem.Status.ACTIVE -> buildString {
             if (item.speedBps > 0) append(formatSpeed(item.speedBps))
