@@ -127,12 +127,15 @@ fun HomeScreen(
                         fontSize = 11.sp,
                         color = DeebMuted,
                     )
-                    Text(
-                        Strings.get(R.string.home_details_status) + ": " +
-                            (record.httpStatus?.toString() ?: Strings.get(R.string.det_not_recorded)),
-                        fontSize = 11.sp,
-                        color = DeebMuted,
-                    )
+                    // Only when the server gave one. "Status code: not recorded" is a line
+                    // about our bookkeeping, not about his download, and it is noise.
+                    record.httpStatus?.let { code ->
+                        Text(
+                            Strings.get(R.string.home_details_status) + ": " + code,
+                            fontSize = 11.sp,
+                            color = DeebMuted,
+                        )
+                    }
                 }
             },
             confirmButton = {

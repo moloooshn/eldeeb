@@ -1,6 +1,7 @@
 package com.mohamedsaad.eldeeb.ui
 
 import com.mohamedsaad.eldeeb.R
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,9 +95,17 @@ fun DownloadDetailsContent(
             )
             Spacer(Modifier.height(12.dp))
 
+            // The row's own numbers can be zero while the file sits on the phone: the engine
+            // failed before it learned a total, and the row it left behind says 0 · 0. The file
+            // is the fact, so the file is asked.
+            val onDisk = remember(item.gid, item.name, item.doneBytes) {
+                runCatching { File(item.dir, item.name).takeIf { it.exists() }?.length() }.getOrNull()
+            }
+            val shownDone = if (item.doneBytes > 0L) item.doneBytes else (onDisk ?: 0L)
+            val shownTotal = if (item.totalBytes > 0L) item.totalBytes else shownDone
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (item.totalBytes > 0) formatPercent(item.progress) else "—",
+                    text = if (shownTotal > 0L) formatPercent(shownDone.toFloat() / shownTotal.toFloat()) else "—",
                     style = TabularNumbers,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
@@ -105,7 +114,7 @@ fun DownloadDetailsContent(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = Strings.get(R.string.det_size_of, formatBytes(item.doneBytes), formatBytes(item.totalBytes)),
+                        text = Strings.get(R.string.det_size_of, formatBytes(shownDone), formatBytes(shownTotal)),
                         style = TabularNumbers,
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface,

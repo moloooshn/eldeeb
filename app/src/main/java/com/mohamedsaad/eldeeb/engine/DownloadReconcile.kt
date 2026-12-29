@@ -21,10 +21,17 @@ package com.mohamedsaad.eldeeb.engine
 object DownloadReconcile {
 
     /** `null` when the file is not there, otherwise its length in bytes. */
-    fun apply(items: List<DownloadItem>, sizeOf: (DownloadItem) -> Long?): List<DownloadItem> {
+    fun apply(
+        items: List<DownloadItem>,
+        sizeOf: (DownloadItem) -> Long?,
+        urlOf: (DownloadItem) -> String? = { null },
+    ): List<DownloadItem> {
         val complete = HashSet<String>()
+        val completeUrls = HashSet<String>()
         for (item in items) {
-            if (item.status == DownloadItem.Status.COMPLETE) complete += key(item)
+            if (item.status != DownloadItem.Status.COMPLETE) continue
+            complete += key(item)
+            urlOf(item)?.takeIf { it.isNotBlank() }?.let { completeUrls += it }
         }
         val promoted = items.map { item ->
             if (item.status != DownloadItem.Status.ERROR || item.isTorrent || item.isHls) return@map item
@@ -34,6 +41,7 @@ object DownloadReconcile {
             // exists is all we can check.
             if (item.totalBytes > 0L && size != item.totalBytes) return@map item
             complete += key(item)
+            urlOf(item)?.takeIf { it.isNotBlank() }?.let { completeUrls += it }
             item.copy(
                 status = DownloadItem.Status.COMPLETE,
                 doneBytes = size,
@@ -44,7 +52,10 @@ object DownloadReconcile {
             )
         }
         return promoted.filterNot { row ->
-            row.status == DownloadItem.Status.ERROR && key(row) in complete
+            if (row.status != DownloadItem.Status.ERROR) return@filterNot false
+            // Same file, or the same link under a name the retry invented: either way it is
+            // one download, and the row that failed is not a second one.
+            key(row) in complete || urlOf(row)?.takeIf { it.isNotBlank() }?.let { it in completeUrls } == true
         }
     }
 

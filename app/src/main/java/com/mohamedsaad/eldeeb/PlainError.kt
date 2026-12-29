@@ -83,9 +83,12 @@ object PlainError {
             text.contains("503") || text.contains("502") || text.contains("500") ||
                 text.contains("internal server error") -> SERVER_BUSY
 
-            // "unable to get local issuer" means the engine has no trust store, not that the
-            // server's certificate is bad. Two different sentences, and only one is actionable.
+            // "unable to get local issuer" and "self signed certificate in certificate chain"
+            // are both what OpenSSL says when it has no trust store at all: with nothing to
+            // verify against, every chain looks self-signed. That is the app's fault, not the
+            // server's, and the sentence has to say so.
             text.contains("unable to get local issuer") ||
+                text.contains("self signed certificate") ||
                 text.contains("failed to load trusted ca") ||
                 text.contains("ca certificates") -> NO_TRUST_STORE
 

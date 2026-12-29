@@ -379,14 +379,16 @@ class DownloadEngine(
             }
 
             val items = DownloadReconcile.apply(
-                runCatching { snapshot(rpc) }.getOrElse { emptyList() },
-            ) { row ->
+                items = runCatching { snapshot(rpc) }.getOrElse { emptyList() },
                 // The row follows the file. aria2 can fail a download the app's own stack then
                 // finishes, and the row used to keep saying "failed" over a file that was
                 // sitting on the phone.
-                val file = File(row.dir.ifBlank { downloadDir.absolutePath }, row.name)
-                if (file.exists()) file.length() else null
-            }
+                sizeOf = { row ->
+                    val file = File(row.dir.ifBlank { downloadDir.absolutePath }, row.name)
+                    if (file.exists()) file.length() else null
+                },
+                urlOf = { row -> urlByGid[row.gid] },
+            )
             if (!restored) {
                 restored = true
                 adopt(items)

@@ -92,6 +92,26 @@ class DownloadReconcileTest {
         assertEquals(12_345L, out[0].totalBytes)
     }
 
+    /**
+     * The retry saved the file under a name it invented - "صوت (2)" next to "صوت (3)" - so the
+     * two rows do not share a file name. The link is the same link, and one download is one row.
+     */
+    @Test
+    fun theFailedTwinUnderAnotherNameIsDroppedByItsLink() {
+        val failed = row(gid = "b10b9a622b15e112", name = "صوت - صوت (3).m4a")
+        val finished = row(gid = "http-99", name = "صوت - صوت (2).m4a", status = DownloadItem.Status.COMPLETE, done = 389_000L)
+        val url = "https://v77.tiktokcdn.com/x?a=1233&mime_type=audio_mp4"
+
+        val out = DownloadReconcile.apply(
+            items = listOf(failed, finished),
+            sizeOf = { 389_000L },
+            urlOf = { url },
+        )
+
+        assertEquals(1, out.size)
+        assertEquals("http-99", out[0].gid)
+    }
+
     /** A torrent is many files under one name, and an HLS stream is pieces: leave them alone. */
     @Test
     fun torrentsAndStreamsAreNotJudgedByOneFile() {

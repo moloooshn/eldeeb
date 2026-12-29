@@ -351,7 +351,7 @@
     <string name="err_already_there">في ملف بنفس الاسم موجود في نفس المكان.</string>
     <string name="err_bad_response">السيرفر رد برد غير مفهوم.</string>
     <string name="err_too_many_redirects">الموقع عمل تحويلات كتير زيادة، فوقفنا.</string>
-    <string name="err_bad_cert">السيرفر رفض المصافحة المشفّرة (TLS) — دي مش مشكلة شهادة ولا نت عندك. جرّب تحاول تاني.</string>
+    <string name="err_bad_cert">السيرفر رفض المصافحة المشفّرة (TLS). جرّب تحاول تاني.</string>
     <string name="err_checksum">الملف نزل بس فحص السلامة فشل، فاتشال.</string>
     <string name="err_stream">ده بث مباشر مش ملف، ومحتاج ffmpeg عشان يتجمّع.</string>
     <string name="err_engine">محرك التحميل اتلخبط. اقفل التطبيق وافتحه تاني.</string>
@@ -490,7 +490,7 @@
     <string name="home_size_unknown_short">—</string>
     <string name="home_size_unknown_received">الحجم مش معروف · استلم %1$s</string>
     <string name="err_no_trust_store">مفيش شهادات موثوقة للمحرك، فكل رابط HTTPS هيفشل. (%1$s)</string>
-    <string name="err_tls_no_trust">السيرفر ما اتوثقش: المحرك مالوش شهادات موثوقة، فمش قادر يتأكد إن الاتصال آمن.</string>
+    <string name="err_tls_no_trust">المحرك مش قادر يقرا شهادات الثقة اللي جوه التطبيق، فمش بيقدر يتأكد من السيرفر. ده عيب في التطبيق نفسه، مش في الشبكة عندك.</string>
     <string name="media_family_all">الكل</string>
     <string name="media_family_video">فيديو</string>
     <string name="media_family_audio">صوت</string>
