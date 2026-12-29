@@ -195,6 +195,28 @@ class HlsFetcher(
 
     private val emitLock = Any()
 
+    /** The last few seconds of bytes, so the speed is what is happening now. */
+    private val samples = ArrayDeque<Pair<Long, Long>>()
+
+    /**
+     * Bytes per second over the last few seconds.
+     *
+     * An average since the start reads wrong in both directions: it keeps showing a fast number
+     * long after the transfer has stalled, and it hides a slow segment behind a good start. The
+     * window is short enough to fall to zero when nothing arrives, and long enough not to jump
+     * around between two pieces.
+     */
+    private fun rate(now: Long, done: Long): Long {
+        samples.addLast(now to done)
+        while (samples.size > 2 && now - samples.first().first > RATE_WINDOW_MS) {
+            samples.removeFirst()
+        }
+        val first = samples.first()
+        val seconds = ((now - first.first) / 1000.0).coerceAtLeast(1.0)
+        val bytes = done - first.second
+        return if (bytes > 0L) (bytes / seconds).toLong() else 0L
+    }
+
     /** Counts one piece that is now on disk, and moves the row. */
     private fun countFetched(segment: HlsSegment, size: Int) {
         if (size <= 0) return
@@ -228,8 +250,7 @@ class HlsFetcher(
             // A playlist carries no sizes, so the total is the byte rate scaled by the length
             // the playlist declared. Until the first piece lands there is no honest number.
             val total = if (totalMillis > 0L && doneMs > 0L) done * totalMillis / doneMs else 0L
-            val elapsed = ((now - startedAt).coerceAtLeast(1L)) / 1000.0
-            onProgress(done, total, (done / elapsed).toLong())
+            onProgress(done, total, rate(now, done))
         }
     }
 
@@ -379,6 +400,8 @@ class HlsFetcher(
         const val PARALLEL_PIECES = 4
         /** Past this much playlist, an unterminated list is a film rather than a live window. */
         const val FULL_SECONDS = 60.0
+        /** The window the shown speed is measured over: a live rate, not an average. */
+        const val RATE_WINDOW_MS = 3000L
     }
 
     private fun readText(url: String): String = String(fetchBytes(url, null), Charsets.UTF_8)
