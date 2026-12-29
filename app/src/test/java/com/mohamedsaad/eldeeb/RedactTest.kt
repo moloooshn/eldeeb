@@ -69,4 +69,15 @@ class RedactTest {
         val line = "التحميل وقف من غير ما ينزل ولا بايت لمدة دقيقتين، فاتقفل. جرّب تحاول تاني."
         assertEquals(line, Redact.text(line))
     }
+
+    @Test
+    fun `the app's own session file keeps its name, his downloads do not`() {
+        val line = "Serialized session to '/data/user/0/com.mohamedsaad.eldeeb.app/files/aria2-session.txt' successfully."
+        assertEquals(line, Redact.text(line))
+        val download = "/data/user/0/com.mohamedsaad.eldeeb.app/files/downloads/صوت.m4a"
+        assertEquals(
+            "/data/user/0/com.mohamedsaad.eldeeb.app/files/downloads/" + Redact.FILE,
+            Redact.text(download),
+        )
+    }
 }

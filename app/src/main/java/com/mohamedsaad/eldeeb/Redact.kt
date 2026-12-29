@@ -39,6 +39,16 @@ object Redact {
     /** A source position inside a stack trace, which is the app talking about itself. */
     private val frame = Regex("""[\w$]+\.(?:kt|java)(?::\d+)?""")
 
+    /**
+     * The app's own files. These are not his downloads and their names say nothing about him,
+     * and the log needs them: a session that serialised to «ملف» reads as if two sessions shared
+     * one file, which is exactly the question it raised.
+     */
+    private val ownFiles = Regex(
+        """(?:aria2-session\.txt|aria2\.session|aria2\.log|active-downloads\.json|download-history\.json|cacert\.pem|crash-log\.txt|app-release\.apk|app-debug\.apk)""",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** Any scheme://rest, plus the magnet form, which carries no slashes. */
     private val url = Regex("""[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>()\[\]\\]+|magnet:\?[^\s"']+""")
 
@@ -66,6 +76,10 @@ object Redact {
         // look exactly like a file name, and they are the part that makes a trace readable.
         val held = ArrayList<String>()
         var out = frame.replace(input) { match ->
+            held += match.value
+            "\u0001" + (held.size - 1) + "\u0001"
+        }
+        out = ownFiles.replace(out) { match ->
             held += match.value
             "\u0001" + (held.size - 1) + "\u0001"
         }

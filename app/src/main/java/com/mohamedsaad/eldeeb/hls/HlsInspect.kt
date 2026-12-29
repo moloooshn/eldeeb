@@ -158,14 +158,20 @@ object HlsInspect {
         try {
             repeat(THREADS) {
                 pool.execute {
-                    while (!isCancelled()) {
-                        val index = next.getAndIncrement()
-                        if (index >= budget) break
-                        val segment = segments[index]
-                        // A byte range states its own length; nothing to ask.
-                        val size = segment.range?.length
-                            ?: headSize(segment.uri, headersFor(segment.uri))
-                        if (size > 0L) sum.addAndGet(size)
+                    // Nothing leaves a pool thread: an exception there kills the process.
+                    try {
+                        while (!isCancelled()) {
+                            val index = next.getAndIncrement()
+                            if (index >= budget) break
+                            val segment = segments[index]
+                            // A byte range states its own length; nothing to ask.
+                            val size = segment.range?.length
+                                ?: headSize(segment.uri, headersFor(segment.uri))
+                            if (size > 0L) sum.addAndGet(size)
+                        }
+                    } catch (ignored: Throwable) {
+                        // The estimate is a nicety: a piece that cannot be measured simply does
+                        // not count towards it.
                     }
                 }
             }

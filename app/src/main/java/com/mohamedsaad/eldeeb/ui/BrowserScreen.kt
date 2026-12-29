@@ -439,7 +439,14 @@ fun BrowserScreen(
         pendingDownload = PendingDownload(key = key, name = fileNameOf(url), sizeBytes = -1L, url = url, isBlob = false)
         val agent = if (liveDesktop.value) DESKTOP_AGENT else mobileUserAgent
         probeExecutor.execute {
-            val (size, name) = probeDownload(url, agent)
+            // A pool thread with no guard is a crash waiting for a bad connection: an exception
+            // here goes to the default uncaught handler and takes the app with it.
+            val (size, name) = try {
+                probeDownload(url, agent)
+            } catch (failed: Throwable) {
+                com.mohamedsaad.eldeeb.Crash.note(context, "probe", failed)
+                return@execute
+            }
             Handler(Looper.getMainLooper()).post {
                 val current = pendingDownload
                 if (current != null && current.key == key) {
@@ -855,7 +862,14 @@ fun BrowserScreen(
                                         val referer = address
                                         if (referer.startsWith("http")) headers["Referer"] = referer
                                         probeExecutor.execute {
-                                            val probed = probeMedia(url, headers)
+                                            // Same guard: this runs on the same pool, on a
+                                            // page that can request anything at any time.
+                                            val probed = try {
+                                                probeMedia(url, headers)
+                                            } catch (failed: Throwable) {
+                                                com.mohamedsaad.eldeeb.Crash.note(context, "probe", failed)
+                                                null
+                                            }
                                             if (probed != null) {
                                                 Handler(Looper.getMainLooper()).post {
                                                     if (media.none { it.url == url } && media.size < 24) {

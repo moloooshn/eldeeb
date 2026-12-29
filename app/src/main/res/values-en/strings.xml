@@ -434,6 +434,7 @@ or start from the browser. The download begins right away.</string>
     <string name="err_page_closed">The page never closed the file</string>
     <string name="err_page_stopped">The page stopped while sending the file. Try downloading it again.</string>
     <string name="err_hls_no_parts">This stream will not read.</string>
+    <string name="err_connection_dropped">The connection dropped part way through. Try continuing from the same place.</string>
     <string name="err_hls_segment">This part will not download. Try again.</string>
     <string name="err_not_a_stream">This is not a stream.</string>
     <string name="err_playlist_empty">The playlist is empty</string>

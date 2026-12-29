@@ -431,6 +431,7 @@
     <string name="err_page_closed">الصفحة مقفلتش الملف</string>
     <string name="err_page_stopped">الصفحة وقفت وهي بتبعت الملف. جرب تنزّله تاني.</string>
     <string name="err_hls_no_parts">البث ده مش راضي يتقرا.</string>
+    <string name="err_connection_dropped">الاتصال قطع في نص التحميل. جرّب تكمّل من نفس المكان.</string>
     <string name="err_hls_segment">الجزء ده مش راضي ينزل. جرّب تاني.</string>
     <string name="err_not_a_stream">ده مش بث.</string>
     <string name="err_playlist_empty">قائمة البث فاضية</string>

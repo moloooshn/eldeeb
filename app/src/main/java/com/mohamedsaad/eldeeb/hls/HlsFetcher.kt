@@ -273,22 +273,36 @@ class HlsFetcher(
         try {
             repeat(PARALLEL_PIECES) {
                 pool.execute {
-                    while (!isCancelled() && failure.get() == null) {
-                        val item = queue.poll() ?: break
-                        val index = item.index
-                        try {
-                            val bytes = fetchSegment(item.value)
-                            File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
-                                .writeBytes(bytes)
-                            // The row moves while the pieces arrive, not only when they are
-                            // joined: a film is hundreds of pieces and the join is instant.
-                            countFetched(item.value, bytes.size)
-                            emitProgress(force = false)
-                        } catch (failed: SegmentFailed) {
-                            failure.compareAndSet(null, failed)
-                        } catch (cancelled: Cancelled) {
-                            break
+                    // Nothing may leave this thread. An exception on a pool thread goes to the
+                    // default uncaught handler, and on Android that kills the process: Mo's
+                    // 0.18.15 died three times exactly here, with a SocketException from a
+                    // dropped mobile connection. The outer catch is the belt to the inner
+                    // braces' pair of trousers.
+                    try {
+                        while (!isCancelled() && failure.get() == null) {
+                            val item = queue.poll() ?: break
+                            val index = item.index
+                            try {
+                                val bytes = fetchSegment(item.value)
+                                File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
+                                    .writeBytes(bytes)
+                                // The row moves while the pieces arrive, not only when they are
+                                // joined: a film is hundreds of pieces and the join is instant.
+                                countFetched(item.value, bytes.size)
+                                emitProgress(force = false)
+                            } catch (failed: SegmentFailed) {
+                                failure.compareAndSet(null, failed)
+                            } catch (cancelled: Cancelled) {
+                                break
+                            }
                         }
+                    } catch (cancelled: Cancelled) {
+                        // Asked to stop: the pieces stay for next time.
+                    } catch (fatal: Throwable) {
+                        failure.compareAndSet(
+                            null,
+                            SegmentFailed(words(R.string.err_hls_segment), false),
+                        )
                     }
                 }
             }
@@ -302,7 +316,7 @@ class HlsFetcher(
     }
 
     /** A piece that would not come down, with the server's own words kept for the row. */
-    private class SegmentFailed(val reason: String, val auth: Boolean) : Exception(reason)
+    internal class SegmentFailed(val reason: String, val auth: Boolean) : Exception(reason)
 
     /**
      * Fetches one segment, undoing its AES-128 envelope when the playlist put one on it.
@@ -317,14 +331,25 @@ class HlsFetcher(
             if (isCancelled()) throw Cancelled()
             try {
                 return fetchSegmentOnce(segment)
+            } catch (cancelled: Cancelled) {
+                throw cancelled
             } catch (failed: SegmentFailed) {
                 last = failed
                 if (failed.auth) throw failed
                 Thread.sleep(600L * (attempt + 1))
+            } catch (io: java.io.IOException) {
+                // Belt and braces: fetchBytes already turns this into a SegmentFailed, but a
+                // socket can also die while a piece is being unwrapped, and a dropped
+                // connection must never travel any further than this function.
+                last = SegmentFailed(words(R.string.err_connection_dropped), false)
+                Thread.sleep(600L * (attempt + 1))
             }
         }
-        throw last ?: SegmentFailed(Strings.get(R.string.err_hls_segment), false)
+        throw last ?: SegmentFailed(words(R.string.err_hls_segment), false)
     }
+
+    /** The words for a resource, and no crash when there is no Android context to ask. */
+    private fun words(id: Int): String = runCatching { Strings.get(id) }.getOrDefault("")
 
     private fun fetchSegmentOnce(segment: HlsSegment): ByteArray {
         val key = segment.key?.takeIf { it.method.equals("AES-128", ignoreCase = true) }
@@ -344,13 +369,14 @@ class HlsFetcher(
      * One HTTP GET, with the session's headers, the byte range when the playlist asked for one,
      * and redirects followed by hand so an https-to-http hop is not refused silently.
      */
-    private fun fetchBytes(url: String, range: HlsByteRange?): ByteArray {
+    internal fun fetchBytes(url: String, range: HlsByteRange?): ByteArray {
         var current = url
         var hops = 0
         val previousEnd = lastRangeEnd[url]
         val header = range?.header(previousEnd)
         while (true) {
             if (isCancelled()) throw Cancelled()
+            try {
             val connection = (URL(current).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 30_000
@@ -364,7 +390,7 @@ class HlsFetcher(
             if (code in 300..399) {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
-                if (location.isNullOrBlank() || hops++ > 5) throw IllegalStateException(Strings.get(R.string.err_too_many_redirects))
+                if (location.isNullOrBlank() || hops++ > 5) throw SegmentFailed(words(R.string.err_too_many_redirects), false)
                 current = java.net.URI(current).resolve(location).toString()
                 continue
             }
@@ -378,6 +404,20 @@ class HlsFetcher(
                 lastRangeEnd[url] = (previousEnd ?: 0L) + bytes.size
             }
             return bytes
+            } catch (cancelled: Cancelled) {
+                throw cancelled
+            } catch (failed: SegmentFailed) {
+                throw failed
+            } catch (io: java.io.IOException) {
+                // This is the 0.18.15 crash: «Software caused connection abort» while the body
+                // of a piece was being read. The line dropped, the socket died, and the throw
+                // went up through the worker thread into the default handler. A dropped
+                // connection is a piece to fetch again - the retries above decide - and if it
+                // keeps dropping, the row fails with this sentence.
+                throw SegmentFailed(words(R.string.err_connection_dropped), false)
+            } catch (other: Exception) {
+                throw SegmentFailed(words(R.string.err_hls_segment), false)
+            }
         }
     }
 
