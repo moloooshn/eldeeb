@@ -312,6 +312,7 @@ fun AppRoot(
                                 ) {
                             BrowserScreen(
                                 visible = tab == Tab.Browser && activeTab == tabId,
+                                imagesEnabled = settings.browserImages,
                                 tabsButton = {
                                     TabCounter(count = tabIds.size) { showTabGrid = true }
                                 },

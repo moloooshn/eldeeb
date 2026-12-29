@@ -116,6 +116,12 @@
     <string name="set_send_log_sub">Opens a share sheet with the engine log, to send to anyone</string>
     <string name="home_clear_all_history">Clear all history</string>
     <string name="home_clear_all_history_q">The whole history will be cleared. Files already downloaded stay where they are. Sure?</string>
+    <string name="set_battery_title">Battery optimisation exemption</string>
+    <string name="set_battery_sub">Lets a download carry on in the background instead of Android closing the app</string>
+    <string name="set_battery_hint">Pick ElDeeb in the list and set it to «Not optimised» so a download carries on while the app is closed.</string>
+    <string name="set_group_browser_load">Browser</string>
+    <string name="set_browser_images">Load pictures in the browser</string>
+    <string name="set_browser_images_sub">Off makes pages open faster and uses less data. The page appears without its pictures.</string>
     <string name="set_group_ads">Ads</string>
     <string name="set_adblock">Ad blocker</string>
     <string name="set_adblock_sub">Works in the browser all the time, no restart needed</string>

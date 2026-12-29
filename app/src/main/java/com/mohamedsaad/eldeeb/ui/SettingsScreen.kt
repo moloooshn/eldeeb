@@ -138,6 +138,7 @@ private fun SettingsIndex(
     onOpenVip: () -> Unit,
     ytDlpVersion: String,
 ) {
+    val context = LocalContext.current
     Text(
         text = stringResource(R.string.set_title),
         fontSize = 21.sp,
@@ -162,6 +163,16 @@ private fun SettingsIndex(
         SettingsRow(Glyph.Wifi, stringResource(R.string.set_network_conn), stringResource(R.string.set_wifi_only), accent = Color(0xFF22D3EE)) {
             onOpen(SettingsPage.Network)
         }
+        RowDivider()
+        // Mo: «انا لم بخرج منه بيقفل فورا». Android is allowed to reclaim a background app,
+        // and a download in flight has to outlive that. The exemption is the only way to ask
+        // for it, so the ask is here, in plain words, instead of the app dying quietly.
+        SettingsRow(
+            glyph = Glyph.Bolt,
+            title = stringResource(R.string.set_battery_title),
+            subtitle = stringResource(R.string.set_battery_sub),
+            accent = Color(0xFFFFC24B),
+        ) { requestBatteryExemption(context) }
     }
 
     SettingsGroup(stringResource(R.string.set_group_app)) {
@@ -191,6 +202,28 @@ private fun SettingsIndex(
             onOpen(SettingsPage.About)
         }
     }
+}
+
+/**
+ * Asks Android to stop reclaiming the app while a download runs.
+ *
+ * The system dialog is the only honest way to ask: an app cannot grant itself the exemption.
+ * If the phone refuses to show it, the list of battery settings opens instead, and a sentence
+ * says what to look for - a dead tap would read as another bug.
+ */
+private fun requestBatteryExemption(context: android.content.Context) {
+    val direct = android.content.Intent(
+        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        android.net.Uri.parse("package:" + context.packageName),
+    )
+    val list = android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    val opened = runCatching { context.startActivity(direct) }.isSuccess ||
+        runCatching { context.startActivity(list) }.isSuccess
+    android.widget.Toast.makeText(
+        context,
+        Strings.get(if (opened) R.string.set_battery_hint else R.string.root_cannot_share),
+        android.widget.Toast.LENGTH_LONG,
+    ).show()
 }
 
 /** «aria2 1.35.0 · yt-dlp 2024.11.18», the versions kept LTR inside the Arabic line. */
@@ -677,6 +710,14 @@ private fun NetworkPage(settings: SpeedSettings, onChange: (SpeedSettings) -> Un
 
 @Composable
 private fun BrowserPage(settings: SpeedSettings, onChange: (SpeedSettings) -> Unit) {
+    SettingsGroup(stringResource(R.string.set_group_browser_load)) {
+        SwitchRow(
+            title = stringResource(R.string.set_browser_images),
+            subtitle = stringResource(R.string.set_browser_images_sub),
+            checked = settings.browserImages,
+            onCheckedChange = { onChange(settings.copy(browserImages = it)) },
+        )
+    }
     SettingsGroup(stringResource(R.string.set_group_ads)) {
         SwitchRow(
             title = stringResource(R.string.set_adblock),

@@ -33,6 +33,14 @@ data class SpeedSettings(
     val torrentSeedRatio: Float = 1.0f,
     /** Browser ad blocking, with per-site exceptions kept as plain hosts. */
     val adBlockEnabled: Boolean = true,
+    /**
+     * Whether the in-app browser fetches pictures.
+     *
+     * Mo: «تقيل في فتح المواقع». Images are most of a page's weight and none of what he opened
+     * the page for - the downloader reads links. Off by default, and the page still lays out;
+     * he turns it on when he wants to see the page as the site drew it.
+     */
+    val browserImages: Boolean = false,
     val adBlockAllowedHosts: List<String> = emptyList(),
     /** Which search engine the address field uses when what he typed is not a URL. */
     val searchEngine: String = "google",

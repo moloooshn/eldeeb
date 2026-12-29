@@ -43,6 +43,17 @@ object TikTok {
     fun looksLikePhotoPost(html: String): Boolean =
         html.contains("\"imagePost\"") || html.contains("/photo/")
 
+    /**
+     * Whether this page is a photo post, decided by what is missing rather than by what is
+     * there.
+     *
+     * Mo: «بحمل فيديو من تيك توك حمل صورة بس وظاهر تحميل صورة بدل فيديو». A video post's page
+     * carries its cover image, and TikTok serves that cover under the same photomode template
+     * the gallery uses - so "the page has an image URL" is true for a video too. What a photo
+     * post does not have is a playable stream, and that is the question worth asking.
+     */
+    fun isPhotoPost(html: String): Boolean = parse(html) == null && parsePhoto(html) != null
+
     /** A photo post: the images in order, and the sound that plays over them. */
     data class Photo(val title: String?, val images: List<String>, val audioUrl: String?) 
 

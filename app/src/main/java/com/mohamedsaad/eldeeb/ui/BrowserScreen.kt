@@ -254,6 +254,8 @@ fun BrowserScreen(
     downloadsStrip: DownloadsStrip?,
     onShowDownloads: () -> Unit,
     adBlockEnabled: Boolean,
+    /** Pictures in the page: off unless he turned them on in Settings. */
+    imagesEnabled: Boolean = false,
     allowedHosts: List<String>,
     onAllowHost: (String) -> Unit,
     isBlockedUrl: (String) -> Boolean,
@@ -321,6 +323,7 @@ fun BrowserScreen(
     // The WebView and its client are created once. These hold the current values so a switch
     // flipped in Settings reaches the page that is already open, on its next request.
     val liveAdBlock = rememberUpdatedState(adBlockEnabled)
+    val liveImages = rememberUpdatedState(imagesEnabled)
     val liveAllowedHosts = rememberUpdatedState(allowedHosts)
     val liveIsBlockedUrl = rememberUpdatedState(isBlockedUrl)
     val liveDesktop = rememberUpdatedState(desktopMode)
@@ -335,6 +338,13 @@ fun BrowserScreen(
     LaunchedEffect(adBlockEnabled) {
         blockedCount = 0
         webView?.reload()
+    }
+    LaunchedEffect(imagesEnabled) {
+        webView?.settings?.apply {
+            blockNetworkImage = !imagesEnabled
+            loadsImagesAutomatically = imagesEnabled
+        }
+        if (imagesEnabled) webView?.reload()
     }
     LaunchedEffect(desktopMode, webView) {
         val view = webView ?: return@LaunchedEffect
@@ -802,6 +812,14 @@ fun BrowserScreen(
                         if (desktopMode) settings.userAgentString = DESKTOP_AGENT
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        // Pictures are most of a page's weight and none of what he came for.
+                        // Off unless he asks in Settings; the page still lays out and the
+                        // links are all there.
+                        settings.blockNetworkImage = !liveImages.value
+                        settings.loadsImagesAutomatically = liveImages.value
+                        // Nothing plays by itself: a page that starts a video costs data and
+                        // holds the decoder while he is only looking for a link.
+                        settings.mediaPlaybackRequiresUserGesture = true
                         // Popups are offered to onCreateWindow instead of being dropped silently.
                         settings.setSupportMultipleWindows(true)
                         settings.useWideViewPort = true

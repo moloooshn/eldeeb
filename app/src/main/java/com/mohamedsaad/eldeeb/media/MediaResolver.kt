@@ -264,7 +264,12 @@ class MediaResolver(private val context: Context) {
         // A photo post carries a gallery, not a playable file: it is read from the page before
         // anything asks the extractor, because no extractor turns a gallery into a video.
         val html = TikTok.photoPage(url) ?: error(ResolveError.NOT_A_MEDIA)
-        TikTok.parsePhoto(html)?.let { return photoResult(it) }
+        // The video is asked for first. A video post also carries a cover image, and the cover
+        // is served under the same photomode template as a gallery, so taking "there is an
+        // image here" as the answer is what handed Mo a picture when he pasted a video.
+        if (TikTok.parse(html) == null) {
+            TikTok.parsePhoto(html)?.let { return photoResult(it) }
+        }
 
         val fetched = TikTok.fetch(url) ?: run {
             error(if (TikTok.looksLikePhotoPost(html)) ResolveError.PHOTO_POST else ResolveError.NOT_A_MEDIA)

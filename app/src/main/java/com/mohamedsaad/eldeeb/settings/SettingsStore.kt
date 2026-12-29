@@ -43,6 +43,7 @@ class SettingsStore(context: Context) {
             torrentSeed = prefs.getBoolean("torrentSeed", d.torrentSeed),
             torrentSeedRatio = prefs.getFloat("torrentSeedRatio", d.torrentSeedRatio),
             adBlockEnabled = prefs.getBoolean("adBlockEnabled", d.adBlockEnabled),
+            browserImages = prefs.getBoolean("browserImages", d.browserImages),
             adBlockAllowedHosts = (prefs.getString("adBlockAllowedHosts", "") ?: "")
                 .split(',')
                 .map { it.trim() }
@@ -77,6 +78,7 @@ class SettingsStore(context: Context) {
             .putBoolean("torrentSeed", s.torrentSeed)
             .putFloat("torrentSeedRatio", s.torrentSeedRatio)
             .putBoolean("adBlockEnabled", s.adBlockEnabled)
+            .putBoolean("browserImages", s.browserImages)
             .putString("adBlockAllowedHosts", s.adBlockAllowedHosts.joinToString(","))
             .putString("searchEngine", s.searchEngine)
             .putInt("maxTries", s.maxTries)

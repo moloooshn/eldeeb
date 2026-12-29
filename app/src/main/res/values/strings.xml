@@ -113,6 +113,12 @@
     <string name="set_send_log_sub">بيفتح مشاركة وفيها سجل المحرك — تبعته لنفسك أو لأي حد</string>
     <string name="home_clear_all_history">امسح السجل كله</string>
     <string name="home_clear_all_history_q">هيتمسح السجل كله. الملفات اللي نزلت بتفضل مكانها. متأكد؟</string>
+    <string name="set_battery_title">استثناء من توفير البطارية</string>
+    <string name="set_battery_sub">بيخلي التحميل يكمّل وهو في الخلفية بدل ما أندرويد يقفل التطبيق</string>
+    <string name="set_battery_hint">اختار «الديب» من القايمة وخليه «مش محسّن» عشان التحميل يكمّل وهو مقفول.</string>
+    <string name="set_group_browser_load">المتصفح</string>
+    <string name="set_browser_images">حمّل الصور في المتصفح</string>
+    <string name="set_browser_images_sub">مقفولة بتخلي الصفحات تفتح أسرع وتوفر نت. الصفحة بتظهر من غير صور.</string>
     <string name="set_group_ads">الإعلانات</string>
     <string name="set_adblock">مانع الإعلانات</string>
     <string name="set_adblock_sub">بيشتغل في المتصفح على طول، من غير ما تقفل التطبيق</string>
