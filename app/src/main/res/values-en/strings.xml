@@ -499,6 +499,6 @@ or start from the browser. The download begins right away.</string>
     <string name="media_family_image">Images</string>
     <string name="media_family_empty">Nothing of this kind on the page</string>
     <string name="media_ig_cover">The post image (cover)</string>
-    <string name="media_ig_note">Instagram gives one image without a login — usually the post's first photo, or a reel's poster. The rest of a carousel and the video are only served to a signed-in account.</string>
+    <string name="media_ig_note">Instagram gives one image without a login — usually the first photo of a post, or the poster of a reel. The rest of a carousel and the video are only served to a signed-in account.</string>
     <string name="media_ig_post">Instagram post</string>
 </resources>
