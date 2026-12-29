@@ -519,10 +519,13 @@ object TsRemux {
             val frameMbsOnly = bits.u(1)
             if (frameMbsOnly == 0) bits.u(1)
             bits.u(1)
-            val cropLeft = if (bits.u(1) == 1) bits.ue() else 0
-            val cropRight = if (bits.u(1) == 1) bits.ue() else 0
-            val cropTop = if (bits.u(1) == 1) bits.ue() else 0
-            val cropBottom = if (bits.u(1) == 1) bits.ue() else 0
+            // One flag, then four values. Reading a flag before each value kept the width right
+            // and lost the crop, so a 320x184 stream was declared 320x192.
+            val cropping = bits.u(1) == 1
+            val cropLeft = if (cropping) bits.ue() else 0
+            val cropRight = if (cropping) bits.ue() else 0
+            val cropTop = if (cropping) bits.ue() else 0
+            val cropBottom = if (cropping) bits.ue() else 0
             val subWidth = if (chroma == 3) 1 else 2
             val subHeight = if (chroma == 1) 2 else 1
             var width = widthMbs * 16
@@ -937,6 +940,10 @@ object TsRemux {
         writeDescriptorLength(decoderConfig, 13 + decSpecific.size())
         decoderConfig.write(0x40) // MPEG-4 audio
         decoderConfig.write(0x15) // audio stream
+        // bufferSizeDB is 24 bits. Written as two, it shifted the AudioSpecificConfig by one
+        // byte, and every player that trusts the descriptor read a config that was not there -
+        // the sound then failed to decode while the picture was fine.
+        decoderConfig.write(0)
         writeShort(decoderConfig, 0)
         writeInt(decoderConfig, 0)
         writeInt(decoderConfig, 0)

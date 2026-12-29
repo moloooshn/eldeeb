@@ -46,7 +46,9 @@ class TsRemuxTest {
         assertTrue("no audio samples", result.audioSamples > 0)
         assertEquals("video width", 320, result.videoWidth)
         assertEquals("video height", 184, result.videoHeight)
-        assertEquals("audio sample rate", 44100, result.audioSampleRate)
+        // The ADTS header of this stream says 22050; the sound is HE-AAC, so a decoder plays it
+        // at 44100. What the file has to carry is the rate the frames themselves are counted at.
+        assertEquals("audio sample rate", 22050, result.audioSampleRate)
         // Two 10-second segments, and the tail has to be there: a duration that stops short is
         // the truncation this test exists to catch.
         assertTrue(
@@ -169,6 +171,96 @@ class TsRemuxTest {
         keep.mkdirs()
         mp4.copyTo(File(keep, "sample-remuxed.mp4"), overwrite = true)
         println("remuxed mp4 kept at " + File(keep, "sample-remuxed.mp4").absolutePath)
+    }
+
+    @Test
+    fun theAudioConfigIsAWellFormedDescriptorChain() {
+        val (mp4, _) = remuxToTemp()
+        val bytes = mp4.readBytes()
+        val moov = boxes(bytes, 0, bytes.size).first { it.type == "moov" }
+        val moovBytes = bytes.copyOfRange(moov.offset.toInt(), (moov.offset + moov.size).toInt())
+        val traks = boxes(moovBytes, 8, moovBytes.size).filter { it.type == "trak" }
+
+        var asc: ByteArray? = null
+        for (trak in traks) {
+            val trakBytes = moovBytes.copyOfRange(trak.offset.toInt(), (trak.offset + trak.size).toInt())
+            val mdia = boxes(trakBytes, 8, trakBytes.size).first { it.type == "mdia" }
+            val mdiaBytes = trakBytes.copyOfRange(mdia.offset.toInt(), (mdia.offset + mdia.size).toInt())
+            val hdlr = boxes(mdiaBytes, 8, mdiaBytes.size).first { it.type == "hdlr" }
+            if (String(mdiaBytes, hdlr.offset.toInt() + 16, 4, Charsets.US_ASCII) != "soun") continue
+            val minf = boxes(mdiaBytes, 8, mdiaBytes.size).first { it.type == "minf" }
+            val minfBytes = mdiaBytes.copyOfRange(minf.offset.toInt(), (minf.offset + minf.size).toInt())
+            val stbl = boxes(minfBytes, 8, minfBytes.size).first { it.type == "stbl" }
+            val stblBytes = minfBytes.copyOfRange(stbl.offset.toInt(), (stbl.offset + stbl.size).toInt())
+            val stsd = boxes(stblBytes, 8, stblBytes.size).first { it.type == "stsd" }
+            val stsdBytes = stblBytes.copyOfRange(stsd.offset.toInt(), (stsd.offset + stsd.size).toInt())
+            // stsd header (16) + sample entry header (8) + the mp4a fields (28) -> esds
+            var at = 16 + 8 + 28
+            while (at + 8 <= stsdBytes.size) {
+                val size = ByteBuffer.wrap(stsdBytes, at, 4).int
+                val type = String(stsdBytes, at + 4, 4, Charsets.US_ASCII)
+                if (type == "esds") {
+                    asc = descriptorChain(stsdBytes.copyOfRange(at + 8, at + size))
+                }
+                if (size <= 0) break
+                at += size
+            }
+        }
+        assertNotNull("the audio sample entry carries no esds", asc)
+        // 5 bits object type, 4 bits rate index, 4 bits channel config, then padding.
+        val config = asc!!
+        assertEquals("an AudioSpecificConfig is two bytes here", 2, config.size)
+        val objectType = (config[0].toInt() and 0xFF) shr 3
+        val rateIndex = ((config[0].toInt() and 0x07) shl 1) or ((config[1].toInt() and 0x80) shr 7)
+        val channels = (config[1].toInt() and 0x78) shr 3
+        assertTrue("object type was $objectType", objectType in setOf(2, 5, 29))
+        assertEquals("rate index", 7, rateIndex) // 22050, the rate the ADTS headers declare
+        assertEquals("channels", 2, channels)
+    }
+
+    /**
+     * Walks the descriptor chain the way a demuxer does and fails if a declared length and its
+     * content disagree. Two bytes written where the spec says three cost a whole build: the
+     * AudioSpecificConfig landed one byte off and every player refused the sound.
+     */
+    private fun descriptorChain(body: ByteArray): ByteArray {
+        var at = 4 // version and flags
+        fun length(): Int {
+            var value = 0
+            var count = 0
+            while (at < body.size) {
+                val b = body[at].toInt() and 0xFF
+                at++
+                value = (value shl 7) or (b and 0x7F)
+                count++
+                if (b and 0x80 == 0 || count == 4) break
+            }
+            return value
+        }
+        fun expect(tag: Int) {
+            assertEquals("expected descriptor tag $tag", tag, body[at].toInt() and 0xFF)
+            at++
+        }
+        expect(0x03)
+        val esLength = length()
+        val esStart = at
+        at += 2 // ES_ID
+        at += 1 // flags
+        expect(0x04)
+        val decoderLength = length()
+        val decoderStart = at
+        at += 13 // objectTypeIndication, streamType, bufferSizeDB, max and avg bitrate
+        expect(0x05)
+        val specificLength = length()
+        val asc = body.copyOfRange(at, at + specificLength)
+        at += specificLength
+        assertEquals("the DecoderConfigDescriptor length is wrong", decoderLength, at - decoderStart)
+        expect(0x06)
+        val slLength = length()
+        at += slLength
+        assertEquals("the ES_Descriptor length is wrong", esLength, at - esStart)
+        assertEquals("bytes left over after the descriptor chain", body.size, at)
+        return asc
     }
 
     @Test
