@@ -1,0 +1,37 @@
+Filter lists in eldeeb
+Generated 2026-12-29 by tools/gen_blocklist.py
+
+The app blocks with these lists. Each one is the work of its authors and is
+used under its own licence; the licence text travels with the app.
+
+EasyList
+  https://easylist.to/easylist/easylist.txt
+  Licence: CC BY-SA 3.0 / GPLv3
+  rules read 86808, host rules used 57915, path rules used 1908, cosmetic rules not used 24998, regex rules not used 19
+
+EasyPrivacy
+  https://easylist.to/easylist/easyprivacy.txt
+  Licence: CC BY-SA 3.0 / GPLv3
+  rules read 57293, host rules used 48017, path rules used 4608, cosmetic rules not used 53, regex rules not used 6
+
+uBlock filters
+  https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt
+  Licence: GPLv3
+  rules read 5884, host rules used 599, path rules used 391, cosmetic rules not used 4170, regex rules not used 0
+
+uBlock filters - Privacy
+  https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt
+  Licence: GPLv3
+  rules read 1815, host rules used 187, path rules used 520, cosmetic rules not used 337, regex rules not used 19
+
+uBlock filters - Cookie Notices
+  https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt
+  Licence: GPLv3
+  rules read 2421, host rules used 21, path rules used 12, cosmetic rules not used 2358, regex rules not used 0
+
+uBlock filters - Annoyances
+  https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-others.txt
+  Licence: GPLv3
+  rules read 3523, host rules used 117, path rules used 110, cosmetic rules not used 3218, regex rules not used 1
+
+The hosts from StevenBlack's unified list that shipped before are kept.
