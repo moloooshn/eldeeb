@@ -118,6 +118,11 @@ class DownloadEngine(
     private val speedMeter = SpeedMeter()
     private val notices = LinkedHashMap<String, String>()
     private val published = HashSet<String>()
+
+    /** Files already copied into Downloads, by path: two rows for one file copy it once. */
+    private val publishedPaths = java.util.Collections.newSetFromMap(
+        java.util.concurrent.ConcurrentHashMap<String, Boolean>(),
+    )
     private val hostByGid = HashMap<String, String>()
 
     /** The link each gid came from, so the history can offer «أعد التحميل». */
@@ -373,7 +378,15 @@ class DownloadEngine(
                 pausedForWifi = false
             }
 
-            val items = runCatching { snapshot(rpc) }.getOrElse { emptyList() }
+            val items = DownloadReconcile.apply(
+                runCatching { snapshot(rpc) }.getOrElse { emptyList() },
+            ) { row ->
+                // The row follows the file. aria2 can fail a download the app's own stack then
+                // finishes, and the row used to keep saying "failed" over a file that was
+                // sitting on the phone.
+                val file = File(row.dir.ifBlank { downloadDir.absolutePath }, row.name)
+                if (file.exists()) file.length() else null
+            }
             if (!restored) {
                 restored = true
                 adopt(items)
@@ -757,6 +770,9 @@ private fun sniffFinished(items: List<DownloadItem>) {
             if (rejects.containsKey(item.gid)) continue
             if (item.gid in published) continue
             published.add(item.gid)
+            // The same file can be named by two rows - the engine's failed one and the one that
+            // finished it. Copying it twice leaves him two identical files in Downloads.
+            if (!publishedPaths.add(File(item.dir.ifBlank { downloadDir.absolutePath }, item.name).absolutePath)) continue
             // The copy into Downloads runs after aria2 already says "complete", and until it
             // lands the file cannot be opened. The card must not claim it is done meanwhile.
             _state.value = _state.value.copy(publishing = _state.value.publishing + item.gid)
