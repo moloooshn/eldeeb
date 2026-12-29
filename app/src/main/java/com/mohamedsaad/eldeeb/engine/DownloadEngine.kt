@@ -972,6 +972,11 @@ private fun sniffFinished(items: List<DownloadItem>) {
         // moment the pick is made: the service is started here, not left to the caller.
         DownloadService.ensureStarted(context)
         if (bytes.isEmpty()) return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_torrent_empty)))
+        // The same link while it is still moving is the same download, not a second one.
+        if (!isMagnet) {
+            DuplicateGuard.runningGid(_state.value.items, { row -> urlByGid[row.gid] }, url)
+                ?.let { return@withContext Result.success(it) }
+        }
         val rpc = readyClient().getOrElse { return@withContext Result.failure(it) }
         val settings = settingsStore.settings.value
         val unlimited = unlimitedNow(settings)
