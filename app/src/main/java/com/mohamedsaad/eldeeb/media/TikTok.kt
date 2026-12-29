@@ -146,7 +146,11 @@ object TikTok {
             ?.takeIf { it.startsWith("http") } ?: return null
         val musicAt = html.indexOf("\"music\":{")
         val audio = if (musicAt >= 0) fieldAfter(html, musicAt, "playUrl")?.takeIf { it.startsWith("http") } else null
-        return Page(title = fieldAfter(html, html.indexOf("\"desc\""), "desc"), videoUrl = video, audioUrl = audio)
+        val desc = fieldAfter(html, html.indexOf("\"desc\""), "desc")
+        // A post with no caption still has an author, and the author's name is a name he
+        // recognises in his files; the media kind is not.
+        val author = fieldAfter(html, html.indexOf("\"author\":{"), "uniqueId")
+        return Page(title = desc ?: author, videoUrl = video, audioUrl = audio)
     }
 
     private fun fieldAfter(html: String, from: Int, name: String): String? {

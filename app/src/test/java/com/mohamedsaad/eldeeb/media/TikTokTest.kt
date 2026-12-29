@@ -26,6 +26,14 @@ class TikTokTest {
         assertEquals("اول فيديو", parsed.title)
     }
 
+    /** No caption: the author's name is the only name on the page that means anything. */
+    @Test
+    fun aPostWithNoCaptionIsNamedAfterItsAuthor() {
+        val noCaption = """{"itemInfo":{"itemStruct":{"author":{"uniqueId":"ahmed_3"},"video":{"playAddr":"https:\u002F\u002Fexample.com\/v.mp4"}}}}"""
+        val parsed = TikTok.parse(noCaption)!!
+        assertEquals("ahmed_3", parsed.title)
+    }
+
     @Test
     fun theSoundIsTheOneInsideTheMusicObject() {
         val other = """{"playUrl":"https:\u002F\u002Fexample.com\/wrong.mp4","music":{"playUrl":"https:\u002F\u002Fexample.com\/right.mp4"},"playAddr":"https:\u002F\u002Fexample.com\/v.mp4"}"""
