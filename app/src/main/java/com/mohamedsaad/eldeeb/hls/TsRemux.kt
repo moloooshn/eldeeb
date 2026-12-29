@@ -484,7 +484,10 @@ object TsRemux {
     /** Just enough of the SPS to know the picture size. */
     private object Sps {
         fun parse(sps: ByteArray): Pair<Int, Int>? = runCatching {
-            val bits = BitReader(sps, 8)
+            // One byte of NAL header, then the RBSP. The emulation-prevention bytes (00 00 03)
+            // are not part of the bit stream: leaving them in shifts every field after them, and
+            // the picture comes out at half its real width.
+            val bits = BitReader(unescape(sps, 1), 0)
             val profile = bits.u(8)
             bits.u(8)
             bits.u(8)
@@ -528,6 +531,22 @@ object TsRemux {
             height -= (cropTop + cropBottom) * subHeight
             width to height
         }.getOrNull()
+
+        /** The NAL payload with its 00 00 03 escapes removed. */
+        private fun unescape(nal: ByteArray, from: Int): ByteArray {
+            val out = java.io.ByteArrayOutputStream(nal.size)
+            var zeros = 0
+            for (i in from until nal.size) {
+                val b = nal[i].toInt() and 0xFF
+                if (zeros >= 2 && b == 3) {
+                    zeros = 0
+                    continue
+                }
+                out.write(b)
+                zeros = if (b == 0) zeros + 1 else 0
+            }
+            return out.toByteArray()
+        }
 
         private fun skipScaling(bits: BitReader, size: Int) {
             var last = 8

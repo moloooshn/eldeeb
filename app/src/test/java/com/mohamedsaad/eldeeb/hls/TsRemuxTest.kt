@@ -148,9 +148,11 @@ class TsRemuxTest {
         assertEquals("stsz counts disagree with what the remux reported", result.videoSamples, videoCount)
         assertEquals("stsz counts disagree with what the remux reported", result.audioSamples, audioCount)
 
-        // Every byte of the media is accounted for: the mdat reaches the end of the file.
+        // Every byte of the file is accounted for: ftyp, the mdat the samples point into, and
+        // the moov that indexes them, with nothing between and nothing missing at the end.
         val mdatEnd = mdat!!.offset + mdat.size
-        assertEquals("the file ends before its own mdat does", mp4.length(), mdatEnd)
+        assertEquals("the moov does not start where the mdat ends", mdatEnd, moov.offset)
+        assertEquals("the file ends past its own moov", mp4.length(), moov.offset + moov.size)
 
         // AVCC, not Annex-B: the first video sample begins with a length, not 00 00 01.
         val firstChunk = lastChunkOffsetOfVideo(bytes, moovBytes)
