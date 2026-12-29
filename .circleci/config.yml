@@ -168,6 +168,15 @@ jobs:
           path: artifacts
           destination: eldeeb-release
 
+      # The test report, as data. The step log renders on a canvas, so "which test failed" was
+      # unreadable from outside a session; the JUnit XML is a text artifact that can be fetched
+      # and read, and store_test_results fills the job's Tests tab at the same time.
+      - store_test_results:
+          path: app/build/test-results
+      - store_artifacts:
+          path: app/build/test-results
+          destination: test-results
+
       # CircleCI's artifact URL only opens inside a signed-in session, which is no use on a
       # phone. This puts the same APK and its sha256 on a branch in this repository, using the
       # checkout credentials the job already has, so the file can be fetched with ordinary git
