@@ -536,6 +536,43 @@ private fun sniffFinished(items: List<DownloadItem>) {
         return Result.success(rpc)
     }
 
+    /**
+     * Is this a link the app may download?
+     *
+     * Mo's rule is media, archives and apps - not pages. The name settles most links, but the
+     * media a site hands back often has no name at all: `googlevideo.com/videoplayback`,
+     * `cdn.example/stream/8f3a`, a TikTok CDN path. Those were refused as "not media" while
+     * they were the very file he had just picked in the sheet, so when the name says nothing
+     * the server is asked what it is sending, and the answer decides. A name that already says
+     * "document" is never asked: that is the case the rule exists for.
+     */
+    private suspend fun mediaAllowed(url: String): Boolean {
+        if (MediaTypes.isAllowed(url)) return true
+        if (MediaTypes.extensionOf(url).isNotEmpty()) return false
+        val type = withContext(Dispatchers.IO) { contentTypeOf(url) } ?: return false
+        return MediaTypes.isAllowed(url, type)
+    }
+
+    /** The Content-Type of one link, asked with a one-byte range so nothing is downloaded. */
+    private fun contentTypeOf(url: String): String? = runCatching {
+        val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("Range", "bytes=0-0")
+            setRequestProperty("Accept", "*/*")
+            setRequestProperty("User-Agent", Session.userAgent())
+            Session.headersFor(url).forEach { (key, value) -> if (key.isNotBlank()) setRequestProperty(key, value) }
+            Session.cookieHeaderFor(url)?.let { setRequestProperty("Cookie", it) }
+        }
+        try {
+            if (connection.responseCode !in 200..299) null else connection.contentType
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
+
     /** A .torrent file the user opened or shared: aria2 takes it as base64 over RPC. */
     suspend fun addTorrentFile(bytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
         // The notification is what makes a download visible, and the share sheet closes the
@@ -572,7 +609,7 @@ private fun sniffFinished(items: List<DownloadItem>) {
         DownloadService.ensureStarted(context)
         if (url.isBlank()) return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_link_empty)))
         // Media only: sound, pictures, video, music, and the two he allowed (zip, apk).
-        if (!MediaTypes.isAllowed(url)) {
+        if (!mediaAllowed(url)) {
             return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_not_media)))
         }
         // A playlist is not a file: aria2 would save a few KB of text and call it done.
@@ -643,7 +680,7 @@ private fun sniffFinished(items: List<DownloadItem>) {
         if (!isMagnet && !url.startsWith("http://") && !url.startsWith("https://")) {
             return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_link_scheme)))
         }
-        if (!MediaTypes.isAllowed(url)) {
+        if (!mediaAllowed(url)) {
             return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_not_media)))
         }
         // An HLS link is not a file aria2 can fetch: it belongs to the stream downloader, which

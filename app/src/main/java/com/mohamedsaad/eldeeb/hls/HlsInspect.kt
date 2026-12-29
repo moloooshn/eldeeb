@@ -108,7 +108,10 @@ object HlsInspect {
         )
         StreamSummary(
             renditions = renditions,
-            ended = playlist.ended,
+            // `#EXT-X-PLAYLIST-TYPE:VOD` with no ENDLIST is a finished film written out by a
+            // server that skipped the closing tag. Reading only ENDLIST called it live, which
+            // put a «بث مباشر» badge on a normal film and blocked anything under a minute.
+            ended = playlist.ended || playlist.vod,
             segmentCount = playlist.segments.size,
             durationSeconds = duration,
         )
