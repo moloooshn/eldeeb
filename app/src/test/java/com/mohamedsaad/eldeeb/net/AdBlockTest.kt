@@ -63,6 +63,47 @@ class AdBlockTest {
     }
 
     @Test
+    fun theShippedAssetDecodesIntoAnOrderedTableThatFindsWhatItShould() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val bytes = context.assets.open(AdBlock.ASSET).readBytes()
+        val table = AdBlock.decodeGaps(bytes)
+        assertTrue("decoded " + table.size + " entries", table.size > 150_000)
+        // The table is stored as gaps and searched with an unsigned comparison, so it has to be
+        // in unsigned order. When it was not, the list loaded, was the right length, and matched
+        // almost nothing.
+        for (index in 1 until table.size) {
+            assertTrue(
+                "the table is out of order at " + index,
+                Integer.compareUnsigned(table[index - 1], table[index]) <= 0,
+            )
+        }
+        val real = AdBlock(context)
+        assertTrue(real.isBlocked("doubleclick.net"))
+        assertTrue(real.isBlocked("ad.doubleclick.net"))
+        assertTrue(real.isBlocked("pagead2.googlesyndication.com"))
+        assertTrue(real.isBlocked("popads.net"))
+    }
+
+    @Test
+    fun theGapEncodingSurvivesARoundTrip() {
+        val lines = sequenceOf("a.example", "b.example", "c.example", "z.example")
+        val table = AdBlock.parse(lines)
+        val bytes = java.io.ByteArrayOutputStream()
+        var previous = 0L
+        for (value in table) {
+            var gap = (value.toLong() and 0xFFFFFFFFL) - previous
+            previous = value.toLong() and 0xFFFFFFFFL
+            while (true) {
+                val byte = (gap and 0x7F).toInt()
+                gap = gap ushr 7
+                if (gap != 0L) bytes.write(byte or 0x80) else { bytes.write(byte); break }
+            }
+        }
+        val decoded = AdBlock.decodeGaps(bytes.toByteArray())
+        assertTrue("round trip lost entries", decoded.contentEquals(table))
+    }
+
+    @Test
     fun theShippedListIsTheRealOne() {
         val context: Context = ApplicationProvider.getApplicationContext()
         val real = AdBlock(context)

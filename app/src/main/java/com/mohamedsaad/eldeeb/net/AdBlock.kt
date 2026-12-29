@@ -134,10 +134,11 @@ class AdBlock private constructor(
         var high = table.size - 1
         while (low <= high) {
             val mid = (low + high) ushr 1
-            val value = table[mid]
-            when {
-                value < target -> low = mid + 1
-                value > target -> high = mid - 1
+            // Unsigned: the table is ordered by the hash's bits, not by its sign, so half of it
+            // would be on the wrong side of the search if this compared as Int.
+            when (java.lang.Integer.compareUnsigned(table[mid], target)) {
+                -1 -> low = mid + 1
+                1 -> high = mid - 1
                 else -> return true
             }
         }
@@ -176,9 +177,8 @@ class AdBlock private constructor(
                 if (entry.isEmpty() || entry.startsWith("#") || !entry.contains('.')) continue
                 hashes.add(hash(entry))
             }
-            val array = hashes.toIntArray()
-            array.sort()
-            return array
+            // Sorted as unsigned, which is the order the shipped asset is stored in.
+            return hashes.map { it.toLong() and 0xFFFFFFFFL }.sorted().map { it.toInt() }.toIntArray()
         }
 
         /** Sorted hashes stored as the gaps between them, one varint each. */
@@ -189,7 +189,11 @@ class AdBlock private constructor(
             var shift = 0
             for (byte in bytes) {
                 val b = byte.toInt() and 0xFF
-                value = value or ((b and 0x7F) shl shift)
+                // Addition, not or: the varint is the gap from the previous hash, and its bits
+                // overlap the ones already in the running total. Or-ing them silently corrupts
+                // every entry after the first - the list loads, is the right length, and matches
+                // nothing.
+                value += (b and 0x7F) shl shift
                 if (b and 0x80 == 0) {
                     out[count++] = value
                     shift = 0
