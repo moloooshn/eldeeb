@@ -939,15 +939,27 @@ private fun sniffFinished(items: List<DownloadItem>) {
      * the server is asked what it is sending, and the answer decides. A name that already says
      * "document" is never asked: that is the case the rule exists for.
      */
-    private suspend fun mediaAllowed(url: String): Boolean {
+    /**
+     * Media only: sound, pictures, video, music, and the two he allowed (zip, apk).
+     *
+     * A link with no extension is asked what it is, and the question is asked with the headers
+     * the site gave the extractor. Without them a CDN answers 403 and the answer reads as "not a
+     * media file" - which is how a TikTok video link failed while its own resolved stream was a
+     * perfectly good mp4.
+     */
+    private suspend fun mediaAllowed(url: String, headers: Map<String, String> = emptyMap()): Boolean {
         if (MediaTypes.isAllowed(url)) return true
         if (MediaTypes.extensionOf(url).isNotEmpty()) return false
-        val type = withContext(Dispatchers.IO) { contentTypeOf(url) } ?: return false
+        val type = withContext(Dispatchers.IO) { contentTypeOf(url, headers) }
+        // No answer is not the same as "not media": when the caller already resolved this link
+        // through the extractor, the stream it handed us is the evidence, not a probe the CDN
+        // may refuse for its own reasons.
+        if (type == null) return headers.isNotEmpty()
         return MediaTypes.isAllowed(url, type)
     }
 
     /** The Content-Type of one link, asked with a one-byte range so nothing is downloaded. */
-    private fun contentTypeOf(url: String): String? = runCatching {
+    private fun contentTypeOf(url: String, extraHeaders: Map<String, String> = emptyMap()): String? = runCatching {
         val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
             connectTimeout = 8_000
             readTimeout = 8_000
@@ -957,6 +969,7 @@ private fun sniffFinished(items: List<DownloadItem>) {
             setRequestProperty("Accept", "*/*")
             setRequestProperty("User-Agent", Session.userAgent())
             Session.headersFor(url).forEach { (key, value) -> if (key.isNotBlank()) setRequestProperty(key, value) }
+            extraHeaders.forEach { (key, value) -> if (key.isNotBlank()) setRequestProperty(key, value) }
             Session.cookieHeaderFor(url)?.let { setRequestProperty("Cookie", it) }
         }
         try {
@@ -1001,8 +1014,10 @@ private fun sniffFinished(items: List<DownloadItem>) {
     ): Result<String> = withContext(Dispatchers.IO) {
         DownloadService.ensureStarted(context)
         if (url.isBlank()) return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_link_empty)))
-        // Media only: sound, pictures, video, music, and the two he allowed (zip, apk).
-        if (!mediaAllowed(url)) {
+        // Media only: sound, pictures, video, music, and the two he allowed (zip, apk). The
+        // headers travel with the question: a resolved stream from a site only answers when it
+        // is asked the way that site expects.
+        if (!mediaAllowed(url, headers)) {
             return@withContext Result.failure(IllegalArgumentException(Strings.get(R.string.err_not_media)))
         }
         // A playlist is not a file: aria2 would save a few KB of text and call it done.

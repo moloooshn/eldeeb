@@ -157,6 +157,8 @@ class MediaResolver(private val context: Context) {
                     height = f.height,
                     abr = f.abr,
                     sizeBytes = if (f.fileSize > 0L) f.fileSize else f.fileSizeApproximate,
+                    // A number the site estimated is not a number this app measured.
+                    sizeApprox = f.fileSize <= 0L && f.fileSizeApproximate > 0L,
                     url = f.url,
                     manifestUrl = f.manifestUrl,
                     headers = f.httpHeaders ?: emptyMap(),
@@ -332,7 +334,7 @@ class MediaResolver(private val context: Context) {
                 kind = MediaChoice.Kind.VIDEO,
                 formatId = "tt-video",
                 ext = "mp4",
-                label = Strings.get(R.string.media_video_nowm),
+                label = Strings.get(R.string.media_video_mp4),
                 sizeBytes = videoProbe.sizeBytes,
                 url = page.videoUrl,
                 headers = headers,

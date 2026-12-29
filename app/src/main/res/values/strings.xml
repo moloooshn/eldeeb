@@ -458,7 +458,8 @@
     <string name="media_audio_over_photos">الصوت اللي على الصور</string>
     <string name="media_tiktok_post">منشور تيك توك</string>
     <string name="media_mp3_128">mp3 · 128 كيلوبت</string>
-    <string name="media_video_nowm">الفيديو · mp4 بدون علامة مائية</string>
+    <string name="media_video_nowm">الفيديو · mp4</string>
+    <string name="media_video_mp4">الفيديو · mp4</string>
     <string name="media_tiktok_video">فيديو تيك توك</string>
     <string name="media_audio_direct">صوت فقط · تحميل مباشر من الموقع</string>
     <string name="media_photos_direct">صور المنشور · تحميل مباشر من الموقع</string>

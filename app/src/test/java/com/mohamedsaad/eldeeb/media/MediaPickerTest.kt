@@ -38,7 +38,19 @@ class MediaPickerTest {
         size: Long = 1_000_000,
         url: String? = "https://cdn.example/" + id,
         manifest: String? = null,
-    ) = RawFormat(id, ext, v, a, height, abr, size, url, manifest, emptyMap(), null)
+    ) = RawFormat(
+        formatId = id,
+        ext = ext,
+        vcodec = v,
+        acodec = a,
+        height = height,
+        abr = abr,
+        sizeBytes = size,
+        url = url,
+        manifestUrl = manifest,
+        headers = emptyMap(),
+        note = null,
+    )
 
     @Test
     fun audioOnlyIsOfferedFirstAndEnabled() {
@@ -71,11 +83,30 @@ class MediaPickerTest {
     }
 
     @Test
+    fun anEstimatedSizeIsMarkedSoTheSheetCannotStateItAsAFact() {
+        val exact = fmt("18", v = "avc1", a = "mp4a", height = 360, size = 1_234_567)
+        val estimated = exact.copy(sizeApprox = true)
+        val fromExact = MediaPicker.choose(listOf(exact)).first { it.formatId == "18" }
+        val fromEstimate = MediaPicker.choose(listOf(estimated)).first { it.formatId == "18" }
+        assertFalse("a measured size must not be labelled as an estimate", fromExact.sizeApprox)
+        assertTrue("an estimate must be labelled", fromEstimate.sizeApprox)
+    }
+
+    @Test
     fun theCleanTikTokStreamWinsOverTheWatermarkedCopy() {
         val clean = fmt("play_addr", v = "h264", a = "aac", height = 720, size = 2_000_000)
         val marked = RawFormat(
-            "download_addr", "mp4", "h264", "aac", 720, 0, 2_000_000,
-            "https://cdn.example/watermarked.mp4", null, emptyMap(), "Download video, watermarked",
+            formatId = "download_addr",
+            ext = "mp4",
+            vcodec = "h264",
+            acodec = "aac",
+            height = 720,
+            abr = 0,
+            sizeBytes = 2_000_000,
+            url = "https://cdn.example/watermarked.mp4",
+            manifestUrl = null,
+            headers = emptyMap(),
+            note = "Download video, watermarked",
         )
         val choices = MediaPicker.choose(listOf(marked, clean))
         val videos = choices.filter { it.kind == MediaChoice.Kind.VIDEO && it.enabled }
@@ -86,8 +117,17 @@ class MediaPickerTest {
     @Test
     fun aWatermarkedCopyIsStillOfferedWhenItIsAllThereIs() {
         val marked = RawFormat(
-            "download_addr", "mp4", "h264", "aac", 720, 0, 2_000_000,
-            "https://cdn.example/only.mp4", null, emptyMap(), "Download video, watermarked",
+            formatId = "download_addr",
+            ext = "mp4",
+            vcodec = "h264",
+            acodec = "aac",
+            height = 720,
+            abr = 0,
+            sizeBytes = 2_000_000,
+            url = "https://cdn.example/only.mp4",
+            manifestUrl = null,
+            headers = emptyMap(),
+            note = "Download video, watermarked",
         )
         val videos = MediaPicker.choose(listOf(marked)).filter { it.kind == MediaChoice.Kind.VIDEO && it.enabled }
         assertEquals(1, videos.size)

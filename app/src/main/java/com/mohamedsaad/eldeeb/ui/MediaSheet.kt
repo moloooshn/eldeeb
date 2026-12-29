@@ -122,23 +122,35 @@ internal fun MediaChoicesContent(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
-                    Text(
-                        text = buildString {
-                            if (choice.sizeBytes > 0) append(Strings.get(R.string.sheet_about, formatBytes(choice.sizeBytes)))
-                            else append(Strings.get(R.string.sheet_size_unknown))
-                            if (!choice.enabled && choice.reason != null) {
-                                if (isNotEmpty()) append(" · ")
-                                append(choice.reason)
-                            }
-                        },
-                        style = TabularNumbers,
-                        fontSize = 11.sp,
-                        color = if (choice.enabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.tertiary
-                        },
-                    )
+                    // A measured size is stated; an estimate says so; a number the app does not
+                    // have is not invented - the line simply does not appear.
+                    val detail = buildString {
+                        if (choice.sizeBytes > 0) {
+                            append(
+                                if (choice.sizeApprox) {
+                                    Strings.get(R.string.sheet_about, formatBytes(choice.sizeBytes))
+                                } else {
+                                    formatBytes(choice.sizeBytes)
+                                },
+                            )
+                        }
+                        if (!choice.enabled && choice.reason != null) {
+                            if (isNotEmpty()) append(" · ")
+                            append(choice.reason)
+                        }
+                    }
+                    if (detail.isNotEmpty()) {
+                        Text(
+                            text = detail,
+                            style = TabularNumbers,
+                            fontSize = 11.sp,
+                            color = if (choice.enabled) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.tertiary
+                            },
+                        )
+                    }
                 }
             }
         }

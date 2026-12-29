@@ -461,7 +461,8 @@ or start from the browser. The download begins right away.</string>
     <string name="media_audio_over_photos">The audio over the photos</string>
     <string name="media_tiktok_post">TikTok post</string>
     <string name="media_mp3_128">mp3 · 128 kbps</string>
-    <string name="media_video_nowm">The video · mp4 without a watermark</string>
+    <string name="media_video_nowm">Video · mp4</string>
+    <string name="media_video_mp4">Video · mp4</string>
     <string name="media_tiktok_video">TikTok video</string>
     <string name="media_audio_direct">Audio only · direct from the site</string>
     <string name="media_photos_direct">The post photos · direct from the site</string>

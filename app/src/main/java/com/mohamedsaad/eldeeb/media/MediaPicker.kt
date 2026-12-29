@@ -12,6 +12,8 @@ data class RawFormat(
     val height: Int,
     val abr: Int,
     val sizeBytes: Long,
+    /** True when the site only estimated the size, so the row must not state it as fact. */
+    val sizeApprox: Boolean = false,
     val url: String?,
     val manifestUrl: String?,
     val headers: Map<String, String>,
@@ -25,6 +27,8 @@ data class MediaChoice(
     val ext: String,
     val label: String,
     val sizeBytes: Long,
+    /** True when the number came from the site's estimate, not from a measured file size. */
+    val sizeApprox: Boolean = false,
     val url: String,
     val headers: Map<String, String>,
     val enabled: Boolean,
@@ -71,6 +75,7 @@ object MediaPicker {
                     ext = it.ext,
                     label = Strings.get(R.string.mp_audio_label, it.ext) + if (it.abr > 0) " · ${it.abr} kbps" else "",
                     sizeBytes = it.sizeBytes,
+                    sizeApprox = it.sizeApprox,
                     url = it.url.orEmpty(),
                     headers = it.headers,
                     enabled = true,
@@ -99,6 +104,7 @@ object MediaPicker {
                     ext = it.ext,
                     label = videoLabel(it),
                     sizeBytes = it.sizeBytes,
+                    sizeApprox = it.sizeApprox,
                     url = it.url.orEmpty(),
                     headers = it.headers,
                     enabled = true,
