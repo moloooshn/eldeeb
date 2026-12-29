@@ -82,7 +82,7 @@ class CompletionTest {
         val dir = tempDir()
         val problem = Completion.problem(dir, "gone.apk", 100)
         assertEquals(
-            "التحميل خلص بس الملف مش موجود على الموبايل. جرّب تنزّله تاني.",
+            "تم التحميل بس الملف مش موجود على الموبايل. جرّب تنزّله تاني.",
             problem,
         )
     }
