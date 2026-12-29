@@ -37,7 +37,7 @@ class DownloadReconcileTest {
     /** The engine failed, the file is there at the size the server promised: it downloaded. */
     @Test
     fun aFailedRowWhoseFileIsOnDiskIsComplete() {
-        val out = DownloadReconcile.apply(listOf(row())) { 389_000L }
+        val out = DownloadReconcile.apply(items = listOf(row()), sizeOf = { 389_000L })
 
         assertEquals(1, out.size)
         assertEquals(DownloadItem.Status.COMPLETE, out[0].status)
@@ -48,7 +48,7 @@ class DownloadReconcileTest {
     /** No file: the failure stands, with the reason it had. */
     @Test
     fun aFailedRowWithNoFileStaysFailed() {
-        val out = DownloadReconcile.apply(listOf(row())) { null }
+        val out = DownloadReconcile.apply(items = listOf(row()), sizeOf = { null })
 
         assertEquals(DownloadItem.Status.ERROR, out[0].status)
         assertTrue(out[0].error!!.contains("handshake"))
@@ -57,7 +57,7 @@ class DownloadReconcileTest {
     /** A file that stopped short is not the file: the failure stands. */
     @Test
     fun aFailedRowWithAShortFileStaysFailed() {
-        val out = DownloadReconcile.apply(listOf(row())) { 120_000L }
+        val out = DownloadReconcile.apply(items = listOf(row()), sizeOf = { 120_000L })
 
         assertEquals(DownloadItem.Status.ERROR, out[0].status)
     }
@@ -65,7 +65,7 @@ class DownloadReconcileTest {
     /** A zero-byte file is not a download either. */
     @Test
     fun anEmptyFileIsNotADownload() {
-        val out = DownloadReconcile.apply(listOf(row())) { 0L }
+        val out = DownloadReconcile.apply(items = listOf(row()), sizeOf = { 0L })
 
         assertEquals(DownloadItem.Status.ERROR, out[0].status)
     }
@@ -76,7 +76,7 @@ class DownloadReconcileTest {
         val failed = row(gid = "b10b9a622b15e112")
         val finished = row(gid = "http-1234", status = DownloadItem.Status.COMPLETE, done = 389_000L)
 
-        val out = DownloadReconcile.apply(listOf(failed, finished)) { 389_000L }
+        val out = DownloadReconcile.apply(items = listOf(failed, finished), sizeOf = { 389_000L })
 
         assertEquals(1, out.size)
         assertEquals("http-1234", out[0].gid)
@@ -86,7 +86,7 @@ class DownloadReconcileTest {
     /** Without a total from the server, a file that exists is the only check there is. */
     @Test
     fun anUnknownTotalStillCompletesWhenTheFileIsThere() {
-        val out = DownloadReconcile.apply(listOf(row(total = 0L))) { 12_345L }
+        val out = DownloadReconcile.apply(items = listOf(row(total = 0L)), sizeOf = { 12_345L })
 
         assertEquals(DownloadItem.Status.COMPLETE, out[0].status)
         assertEquals(12_345L, out[0].totalBytes)
@@ -99,7 +99,12 @@ class DownloadReconcileTest {
     @Test
     fun theFailedTwinUnderAnotherNameIsDroppedByItsLink() {
         val failed = row(gid = "b10b9a622b15e112", name = "صوت - صوت (3).m4a")
-        val finished = row(gid = "http-99", name = "صوت - صوت (2).m4a", status = DownloadItem.Status.COMPLETE, done = 389_000L)
+        val finished = row(
+            gid = "http-99",
+            name = "صوت - صوت (2).m4a",
+            status = DownloadItem.Status.COMPLETE,
+            done = 389_000L,
+        )
         val url = "https://v77.tiktokcdn.com/x?a=1233&mime_type=audio_mp4"
 
         val out = DownloadReconcile.apply(
@@ -118,7 +123,7 @@ class DownloadReconcileTest {
         val torrent = row().copy(isTorrent = true)
         val stream = row(gid = "hls-1").copy(isHls = true)
 
-        val out = DownloadReconcile.apply(listOf(torrent, stream)) { 389_000L }
+        val out = DownloadReconcile.apply(items = listOf(torrent, stream), sizeOf = { 389_000L })
 
         assertEquals(DownloadItem.Status.ERROR, out[0].status)
         assertEquals(DownloadItem.Status.ERROR, out[1].status)
