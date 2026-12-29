@@ -444,7 +444,7 @@
     <string name="msg_tls_midway">السيرفر قطع الاتصال في النص، فجربت تاني بشكل أهدى.</string>
     <string name="msg_split_ceiling">والأرقام الزيادة بتقسّم الملف لأجزاء أكتر بس مش بتفتح اتصالات زيادة.</string>
     <string name="msg_ad_link">ده رابط إعلان أو صور مصغّرة، مش الفيلم.</string>
-    <string name="msg_remux_kept_ts">نزل الملف، بس مش هيبان في المعرض. جرّب تنزّله تاني.</string>
+    <string name="msg_remux_kept_ts">نزل الملف، بس اتحفظ بصيغة TS فمش هيبان في المعرض. بيتشغل في VLC، أو جرّب تنزّله تاني.</string>
     <string name="msg_stream_stopped">البث وقف قبل ما يكمل. جرّب تكمّل من نفس المكان.</string>
     <string name="err_playlist_no_segments">البث ده مفيهوش حاجة تتنزّل.</string>
     <string name="err_drm">الفيلم ده محمي من صاحبه، ومش بينزل كملف</string>

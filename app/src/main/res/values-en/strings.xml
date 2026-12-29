@@ -447,7 +447,7 @@ or start from the browser. The download begins right away.</string>
     <string name="msg_tls_midway">The server cut the connection part way, so it was retried more gently.</string>
     <string name="msg_split_ceiling">Extra parts only cut the file into more pieces; they do not open more connections.</string>
     <string name="msg_ad_link">This is an advert or a thumbnail link, not the film.</string>
-    <string name="msg_remux_kept_ts">The file arrived, but it will not show in the gallery. Try downloading it again.</string>
+    <string name="msg_remux_kept_ts">The file arrived, but it was saved as TS, so it will not show in the gallery. It plays in VLC, or try downloading it again.</string>
     <string name="msg_stream_stopped">The stream stopped before it finished. Try continuing from the same place.</string>
     <string name="err_playlist_no_segments">There is nothing in this stream to download.</string>
     <string name="err_drm">The owner protects this film, so it does not download as a file</string>
