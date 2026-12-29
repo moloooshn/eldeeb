@@ -3,7 +3,6 @@ package com.mohamedsaad.eldeeb.engine
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
-import com.mohamedsaad.eldeeb.BuildConfig
 import com.mohamedsaad.eldeeb.PlainError
 import com.mohamedsaad.eldeeb.R
 import com.mohamedsaad.eldeeb.files.FileSaver
@@ -215,8 +214,11 @@ class DownloadEngine(
         // which build wrote it and whether the trust store loaded. Without this, a log from a
         // phone is a wall of NOTICE lines that names no version.
         runCatching {
+            // Read from the installed package rather than a generated constant: the build has
+            // no BuildConfig, and this is the version that is actually on the phone.
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
             logFile.appendText(
-                "eldeeb " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") starting, " +
+                "eldeeb " + (info.versionName ?: "?") + " (" + info.longVersionCode + ") starting, " +
                     "CA bundle: " + (CaBundle.lastSummary ?: CaBundle.lastProblem ?: "none") + "\n",
             )
         }
