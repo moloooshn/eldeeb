@@ -119,6 +119,44 @@ fun megabits(bitsPerSecond: Long): String {
     return (tenths / 10).toString() + "." + (tenths % 10).toString()
 }
 
+/**
+ * Which slice of a page's media is on screen.
+ *
+ * A page that plays a film also carries its poster, its trailer, its soundtrack and a pile of
+ * thumbnails. Asking for the sound alone meant scrolling past all of that, so the sheet takes a
+ * kind and shows only it - the same one-shape pill the download list already uses.
+ */
+enum class MediaFamily(@androidx.annotation.StringRes val labelRes: Int) {
+    All(R.string.media_family_all),
+    Video(R.string.media_family_video),
+    Audio(R.string.media_family_audio),
+    Image(R.string.media_family_image);
+
+    /** Read when it is drawn: an enum keeps its value, a language does not. */
+    val label: String get() = Strings.get(labelRes)
+
+    fun accepts(kind: String): Boolean = when (this) {
+        All -> true
+        else -> familyOf(kind) == this
+    }
+}
+
+/**
+ * The family a row's extension belongs to, or null for a kind the app has no opinion about.
+ * A row with no opinion is only shown under «الكل», never hidden behind a filter it cannot
+ * belong to.
+ */
+fun familyOf(kind: String): MediaFamily? {
+    val clean = kind.trim().lowercase().substringAfterLast('.')
+    return when (clean) {
+        "mp4", "mkv", "webm", "mov", "ts", "m3u8", "mpd", "avi", "flv", "3gp", "m4v", "mpg",
+        "mpeg", "wmv" -> MediaFamily.Video
+        "mp3", "m4a", "aac", "opus", "ogg", "wav", "flac", "m4b", "amr", "wma" -> MediaFamily.Audio
+        "jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "heic", "heif", "tiff" -> MediaFamily.Image
+        else -> null
+    }
+}
+
 /** Hosts that serve adverts and nothing else: their media is never the thing he asked for. */
 private val AD_HOSTS = listOf(
     "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google",

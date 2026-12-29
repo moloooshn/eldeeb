@@ -493,4 +493,9 @@ or start from the browser. The download begins right away.</string>
     <string name="home_size_unknown_received">Size unknown · received %1$s</string>
     <string name="err_no_trust_store">The engine has no trusted certificates, so every HTTPS link will fail. (%1$s)</string>
     <string name="err_tls_no_trust">The server could not be verified: the engine has no trusted certificates, so it cannot confirm the connection is safe.</string>
+    <string name="media_family_all">All</string>
+    <string name="media_family_video">Video</string>
+    <string name="media_family_audio">Audio</string>
+    <string name="media_family_image">Images</string>
+    <string name="media_family_empty">Nothing of this kind on the page</string>
 </resources>

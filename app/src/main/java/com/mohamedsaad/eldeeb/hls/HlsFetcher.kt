@@ -40,7 +40,7 @@ class HlsFetcher(
     class LiveStreamException(val reason: String) : Exception(reason)
 
     private val segmentDir = File(workDir, "segments").apply { mkdirs() }
-    private val keys = HashMap<String, ByteArray>()
+    private val keys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
     /** The extension the finished file should carry, decided by what the stream is made of. */
     var outputExtension: String = "ts"
@@ -75,13 +75,16 @@ class HlsFetcher(
     fun fetch(url: String, outName: String): File {
         var media = plan(url)
         outputExtension = if (media.segments.any { it.map != null }) "mp4" else "ts"
-        val totalDuration = media.segments.sumOf { it.durationSeconds }.takeIf { it > 0.0 }
+        totalMillis = media.segments.sumOf { it.durationSeconds }.toLong() * 1000L
+        startedAt = System.currentTimeMillis()
+        lastEmit = 0L
+        bytesOnDisk.set(0L)
+        millisOnDisk.set(0L)
+        // Pieces left by an earlier run are already downloaded: they count as progress from the
+        // first moment, so a resumed film does not start its counter at zero again.
+        seedFromDisk(media)
 
         val joined = File(workDir, baseName(outName) + "." + outputExtension)
-        var doneBytes = 0L
-        var doneDuration = 0.0
-        val startedAt = System.currentTimeMillis()
-        var lastEmit = 0L
         var writtenMap: String? = null
 
         // A playlist without ENDLIST may be a film that is still being written out, or a live
@@ -95,6 +98,7 @@ class HlsFetcher(
         FileOutputStream(joined, false).use { out ->
             while (true) {
                 var added = 0
+                var replan = false
                 // Fetch the pieces in parallel, then join them in order. One piece at a time is
                 // one connection, and a CDN that throttles a connection leaves a film crawling.
                 prefetch(media)
@@ -126,23 +130,24 @@ class HlsFetcher(
                             // playlist again and carry on from the pieces already on disk.
                             if (!failed.auth && !refreshed) {
                                 refreshed = true
-                                media = plan(url)
-                                continue
+                                replan = true
+                                break
                             }
                             throw IllegalStateException(failed.reason)
                         }
                         piece.writeBytes(fetched)
+                        countFetched(segment, fetched.size)
                         fetched
                     }
                     out.write(bytes)
-                    doneBytes += bytes.size
-                    doneDuration += segment.durationSeconds
-
-                    val now = System.currentTimeMillis()
-                    if (now - lastEmit > 400L) {
-                        lastEmit = now
-                        emit(doneBytes, doneDuration, totalDuration, startedAt)
-                    }
+                    emitProgress(force = false)
+                }
+                // The token the pieces were signed with ran out: the playlist is read again
+                // and the pieces already on disk are kept, so the run carries on from there
+                // instead of jumping past the rest of the old list.
+                if (replan) {
+                    media = plan(url)
+                    continue
                 }
 
                 if (media.ended || media.vod) break
@@ -152,29 +157,80 @@ class HlsFetcher(
                     // A list that stopped growing and never ended is one of two things: a film
                     // written out in full without the closing tag, or a live window / a preview.
                     // An hour of segments is the film; a handful of seconds is not.
-                    if (doneDuration >= FULL_SECONDS) break
+                    val doneSeconds = millisOnDisk.get() / 1000.0
+                    if (doneSeconds >= FULL_SECONDS) break
                     throw LiveStreamException(
-                        Strings.get(R.string.err_live_stream, doneDuration.toInt()),
+                        Strings.get(R.string.err_live_stream, doneSeconds.toInt()),
                     )
                 }
                 Thread.sleep(GROW_PAUSE_MS)
                 if (isCancelled()) throw Cancelled()
                 media = plan(url)
             }
-            emit(doneBytes, doneDuration, totalDuration, startedAt)
+            emitProgress(force = true)
         }
 
         if (joined.length() <= 0L) throw IllegalStateException(Strings.get(R.string.err_empty_file))
         return joined
     }
 
-    private fun emit(doneBytes: Long, doneDuration: Double, totalDuration: Double?, startedAt: Long) {
-        val elapsed = ((System.currentTimeMillis() - startedAt).coerceAtLeast(1L)) / 1000.0
-        val total = when {
-            totalDuration != null && doneDuration > 0.0 -> (doneBytes * totalDuration / doneDuration).toLong()
-            else -> 0L
+    /**
+     * Bytes and duration already on disk, and the clock the run started at.
+     *
+     * These are what the row reads while a film is coming down. The first version only counted
+     * bytes at the join, so a film sat at zero bytes and zero speed for the whole download and
+     * then jumped to a hundred percent - which looks exactly like a download that never started.
+     */
+    private val bytesOnDisk = java.util.concurrent.atomic.AtomicLong(0L)
+    private val millisOnDisk = java.util.concurrent.atomic.AtomicLong(0L)
+
+    @Volatile
+    private var totalMillis: Long = 0L
+
+    @Volatile
+    private var startedAt: Long = 0L
+
+    @Volatile
+    private var lastEmit: Long = 0L
+
+    private val emitLock = Any()
+
+    /** Counts one piece that is now on disk, and moves the row. */
+    private fun countFetched(segment: HlsSegment, size: Int) {
+        if (size <= 0) return
+        bytesOnDisk.addAndGet(size.toLong())
+        millisOnDisk.addAndGet((segment.durationSeconds * 1000.0).toLong())
+    }
+
+    /** Pieces an interrupted run left behind, counted before anything is fetched. */
+    private fun seedFromDisk(media: HlsPlaylist.Media) {
+        var index = 0
+        while (true) {
+            val piece = File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
+            if (!piece.exists() || piece.length() <= 0L) break
+            bytesOnDisk.addAndGet(piece.length())
+            media.segments.getOrNull(index)?.let {
+                millisOnDisk.addAndGet((it.durationSeconds * 1000.0).toLong())
+            }
+            index++
         }
-        onProgress(doneBytes, total, (doneBytes / elapsed).toLong())
+    }
+
+    /** Reports progress at most every 400 ms, or immediately when [force] is set. */
+    private fun emitProgress(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastEmit < 400L) return
+        synchronized(emitLock) {
+            if (!force && now - lastEmit < 400L) return
+            lastEmit = now
+            val done = bytesOnDisk.get()
+            val doneMs = millisOnDisk.get()
+            // A playlist carries no sizes, so the total is the byte rate scaled by the length
+            // the playlist declared. Until the first piece lands there is no honest number.
+            val total = if (totalMillis > 0L && doneMs > 0L) done * totalMillis / doneMs else 0L
+            val elapsed = ((now - startedAt).coerceAtLeast(1L)) / 1000.0
+            onProgress(done, total, (done / elapsed).toLong())
+        }
     }
 
     /**
@@ -203,6 +259,10 @@ class HlsFetcher(
                             val bytes = fetchSegment(item.value)
                             File(segmentDir, "seg-" + index.toString().padStart(5, '0') + ".bin")
                                 .writeBytes(bytes)
+                            // The row moves while the pieces arrive, not only when they are
+                            // joined: a film is hundreds of pieces and the join is instant.
+                            countFetched(item.value, bytes.size)
+                            emitProgress(force = false)
                         } catch (failed: SegmentFailed) {
                             failure.compareAndSet(null, failed)
                         } catch (cancelled: Cancelled) {
@@ -301,7 +361,7 @@ class HlsFetcher(
     }
 
     /** Where a byte range without an offset continues from, per resource. */
-    private val lastRangeEnd = HashMap<String, Long>()
+    private val lastRangeEnd = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private fun pixels(resolution: String?): Long {
         val text = resolution?.trim()?.lowercase() ?: return 0L

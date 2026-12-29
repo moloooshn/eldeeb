@@ -109,4 +109,48 @@ class PageMediaRowsTest {
         assertEquals(1, rows.size)
         assertEquals(3, rows[0].duplicates)
     }
+
+    // ---------- the media-only filter ----------
+
+    @Test
+    fun `each kind of file lands in its own family`() {
+        assertEquals(MediaFamily.Video, familyOf("mp4"))
+        assertEquals(MediaFamily.Video, familyOf("m3u8"))
+        assertEquals(MediaFamily.Audio, familyOf("m4a"))
+        assertEquals(MediaFamily.Audio, familyOf("mp3"))
+        assertEquals(MediaFamily.Image, familyOf("jpg"))
+        assertEquals(MediaFamily.Image, familyOf("webp"))
+        // An extension the app has no opinion about is never hidden behind a filter.
+        assertEquals(null, familyOf("apk"))
+        assertEquals(null, familyOf(""))
+    }
+
+    @Test
+    fun `the audio filter keeps the soundtrack and drops the film and the posters`() {
+        val rows = listOf("mp4", "m3u8", "m4a", "jpg").map { kind ->
+            SheetRow(
+                url = "https://cdn.example.com/a.$kind",
+                title = kind,
+                kind = kind,
+                isStream = kind == "m3u8",
+                poster = null,
+                sizeBytes = 1_000L,
+                estimated = false,
+                quality = null,
+                bitrateBps = 0L,
+                live = false,
+                duplicates = 1,
+                pending = false,
+            )
+        }
+        val audio = rows.filter { MediaFamily.Audio.accepts(it.kind) }
+        assertEquals(listOf("m4a"), audio.map { it.kind })
+        val video = rows.filter { MediaFamily.Video.accepts(it.kind) }
+        assertEquals(listOf("mp4", "m3u8"), video.map { it.kind })
+        val images = rows.filter { MediaFamily.Image.accepts(it.kind) }
+        assertEquals(listOf("jpg"), images.map { it.kind })
+        // «الكل» is everything, including the kind nothing else claims.
+        assertEquals(rows.size, rows.count { MediaFamily.All.accepts(it.kind) })
+        assertEquals(0, rows.count { MediaFamily.Audio.accepts("apk") })
+    }
 }

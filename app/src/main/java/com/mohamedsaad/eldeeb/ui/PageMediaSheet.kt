@@ -2,6 +2,7 @@ package com.mohamedsaad.eldeeb.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,6 +98,9 @@ internal fun PageMediaContent(
     var resolved by remember(base) { mutableStateOf<Map<String, List<SheetRow>>>(emptyMap()) }
     var closed by remember(base) { mutableStateOf(false) }
     var selected by remember(base) { mutableStateOf<Set<String>>(emptySet()) }
+    // All / video / audio / images. A page that plays a film also carries its poster,
+    // its thumbnails and its soundtrack; this keeps only one kind on screen.
+    var family by remember(base) { mutableStateOf(MediaFamily.All) }
     DisposableEffect(base) { onDispose { closed = true } }
 
     LaunchedEffect(base) {
@@ -159,13 +163,39 @@ internal fun PageMediaContent(
             )
         }
 
-        shown.forEach { row ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            MediaFamily.entries.forEach { kind ->
+                PillChip(
+                    label = kind.label,
+                    selected = family == kind,
+                    count = shown.count { kind.accepts(it.kind) },
+                    onClick = { family = kind },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        val visible = shown.filter { family.accepts(it.kind) }
+        visible.forEach { row ->
             SheetRowView(
                 row = row,
                 checked = row.url in selected,
                 onToggle = {
                     selected = if (row.url in selected) selected - row.url else selected + row.url
                 },
+            )
+        }
+        if (visible.isEmpty()) {
+            Text(
+                text = Strings.get(R.string.media_family_empty),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp),
             )
         }
 

@@ -209,6 +209,50 @@ class HlsTest {
         }
     }
 
+    /**
+     * The row has to move while the film is still coming down.
+     *
+     * Mo's report: an m3u8 row sat at 0 bytes and 0 speed and never moved. The pieces were being
+     * fetched, but the counter only advanced during the join at the end, so a film looked like a
+     * download that never started. This asserts a progress report that carries bytes while the
+     * joined file is still empty - that is, before the join has written anything.
+     */
+    @Test
+    fun progressArrivesWhileThePiecesAreStillComingDown() {
+        val piece = ByteArray(64 * 1024) { (it % 211).toByte() }
+        val paths = (1..20).map { "/p$it.ts" }
+        val bodies = HashMap<String, ByteArray>()
+        bodies["/index.m3u8"] = media(paths)
+        paths.forEach { bodies[it] = piece }
+        val server = HlsServer(bodies)
+        try {
+            val dir = Files.createTempDirectory("hls-progress").toFile()
+            val joined = File(dir, "film.ts")
+            val movedEarly = java.util.concurrent.CountDownLatch(1)
+            val lastSeen = java.util.concurrent.atomic.AtomicLong(0L)
+            val fetcher = HlsFetcher(
+                workDir = dir,
+                onProgress = { bytes, _, _ ->
+                    lastSeen.set(bytes)
+                    // Bytes counted while the joined file is still empty: this is the fetch
+                    // phase, not the join.
+                    if (bytes > 0L && (!joined.exists() || joined.length() == 0L)) {
+                        movedEarly.countDown()
+                    }
+                },
+            )
+            val file = fetcher.fetch(server.url("/index.m3u8"), "film.ts")
+            assertEquals(piece.size.toLong() * paths.size, file.length())
+            assertTrue(
+                "no progress was reported before the join: the row would sit at 0",
+                movedEarly.await(1, java.util.concurrent.TimeUnit.SECONDS),
+            )
+            assertTrue("the last progress report was still zero", lastSeen.get() > 0L)
+        } finally {
+            server.stop()
+        }
+    }
+
     private fun fetcher(dir: File) = HlsFetcher(workDir = dir)
 
     private fun master(high: String, low: String) = """
