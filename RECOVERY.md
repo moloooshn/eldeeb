@@ -26,3 +26,31 @@ The release APK that was built and handed over came from c742a84 (tag `v0.18.17`
 a5f1e814fb890315133168336cf7f3a9f40f62ed51168b60f358a220c1f0277f and it is 44,746,097 bytes.
 The APK records its own source revision in `META-INF/version-control-info.textproto`
 (c742a84f2b8c1504e05d9943f3a9329dc4609e4a), so the artifact can be traced back without this file.
+
+## Getting a binary artifact out of CircleCI without a session
+
+CircleCI's artifact links need a signed-in session, and a session is not something a script can
+hold. This is the route that works, and it cost a whole night to find:
+
+1. The artifact URL on `output.circle-artifacts.com` answers 307 to
+   `app.circleci.com/private/...`. Without the session cookie that path returns
+   `{"message":"not found"}`. With the cookie it redirects again to a presigned S3 URL, and a
+   browser `fetch` cannot read across that redirect, so the bytes are not reachable from script
+   inside the page either.
+2. A `text/plain` artifact is different: it renders in the tab. The tab's final URL is the
+   presigned S3 link (`circleci-tasks-prod.s3.us-east-1.amazonaws.com/...&X-Amz-Signature=...`),
+   and that link needs no cookie at all.
+3. So the CI config writes a base64 copy of the APK next to the binary one
+   (`artifacts/app-release.apk.b64.txt`), the tab is opened on that artifact, the signed URL is
+   read out of the tab, and the file is fetched directly with curl. `X-Amz-Expires=60`, so fetch
+   it at once, then `base64 -d` it back into an APK.
+
+Checking the result, without an Android SDK on hand:
+- `unzip -t` for zip integrity, and `META-INF/version-control-info.textproto` for the commit the
+  APK was built from.
+- the strings: unzip `resources.arsc` and byte-search the exact sentences in UTF-8; the pool is
+  UTF-8, so a typo or a stray space turns the search False.
+- a compiled Kotlin default: parse `classes*.dex`, find the class, and read the `const/4` that
+  seeds the field in the synthetic constructor. For `SpeedSettings.maxConcurrent` the instruction
+  was `const/4 v3, 5` in 0.18.7 and `const/4 v3, 3` in 0.18.8. `androguard` does this in a few
+  lines (`pip install androguard`, then `DEX(zip.read("classes2.dex"))`).
