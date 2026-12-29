@@ -495,4 +495,7 @@
     <string name="media_family_audio">صوت</string>
     <string name="media_family_image">صور</string>
     <string name="media_family_empty">مفيش حاجة من النوع ده في الصفحة</string>
+    <string name="media_ig_cover">صورة المنشور (غلاف)</string>
+    <string name="media_ig_note">إنستجرام بيدي صورة واحدة بس من غير تسجيل دخول — غالباً أول صورة في المنشور، أو غلاف الريل. باقي صور المنشور أو الفيديو مش بيتاحوا غير لحساب مسجّل.</string>
+    <string name="media_ig_post">منشور إنستجرام</string>
 </resources>

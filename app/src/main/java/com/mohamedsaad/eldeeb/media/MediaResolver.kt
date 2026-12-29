@@ -74,6 +74,13 @@ class MediaResolver(private val context: Context) {
             // (a login wall, a dead video). The short link only ever says "unsupported URL".
             unwrappedError = unwrapped.exceptionOrNull()
         }
+        // Instagram hands a plain client one real picture and nothing else (see Instagram.kt),
+        // so it is read from its own page before the extractor is asked for a video it cannot
+        // produce from a post.
+        if (Instagram.isInstagram(url)) {
+            val insta = attempt(url, "instagram") { resolveInstagram(url) }
+            if (insta.isSuccess) return insta
+        }
         val tikTok = TikTok.isTikTok(url)
         val first = attempt(url, if (tikTok) "page" else "extractor") {
             if (tikTok) resolveTikTok(url) else resolveEngine(url)
@@ -218,6 +225,38 @@ class MediaResolver(private val context: Context) {
             durationSeconds = 0,
             choices = choices,
             note = Strings.get(R.string.media_photo_post_note, photo.images.size),
+        )
+    }
+
+    /**
+     * An Instagram post or reel: the one picture the public page carries, and the caption.
+     *
+     * The sheet says what it is in the row's own label and in the note under it, because a post
+     * with six photos will produce one of them and the person has to know that before tapping.
+     */
+    private fun resolveInstagram(url: String): MediaResult {
+        val post = Instagram.fetch(url) ?: error(ResolveError.NOT_A_MEDIA)
+        val headers = LinkedHashMap<String, String>()
+        headers["Referer"] = "https://www.instagram.com/"
+        headers["User-Agent"] = Instagram.CRAWLER_UA
+        val choices = listOf(
+            MediaChoice(
+                kind = MediaChoice.Kind.IMAGE,
+                formatId = "ig-cover",
+                ext = "jpg",
+                label = Strings.get(R.string.media_ig_cover),
+                sizeBytes = -1L,
+                url = post.imageUrl,
+                headers = headers,
+                enabled = true,
+                reason = null,
+            ),
+        )
+        return MediaResult(
+            title = post.title ?: Strings.get(R.string.media_ig_post),
+            durationSeconds = 0,
+            choices = choices,
+            note = Strings.get(R.string.media_ig_note),
         )
     }
 
