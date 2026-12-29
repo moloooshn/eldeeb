@@ -94,7 +94,8 @@ def main():
     for name, url, licence in LISTS:
         text = fetch(url)
         c = {'lines': 0, 'network': 0, 'host_only': 0, 'host_path': 0,
-             'cosmetic': 0, 'regex': 0, 'options': 0, 'other': 0, 'exceptions': 0}
+             'cosmetic': 0, 'regex': 0, 'options': 0, 'other': 0, 'exceptions': 0,
+             'conditional_exceptions': 0}
         for raw in text.splitlines():
             line = raw.strip()
             if not line or line.startswith('!') or line.startswith('['):
@@ -107,9 +108,17 @@ def main():
             if rule.startswith('@@'):
                 exc, rule = True, rule[2:]
                 c['exceptions'] += 1
-            if '$' in rule:
+            conditional = '$' in rule
+            if conditional:
                 rule = rule[:rule.index('$')]
                 c['options'] += 1
+            # An exception that carries options is conditional - "allow this on these sites, for
+            # this kind of request". A host-only matcher cannot honour the condition, and
+            # shipping it as an unconditional exception turns the blocking off for that host
+            # everywhere. That is how doubleclick.net ended up exempt.
+            if exc and conditional:
+                c['conditional_exceptions'] = c.get('conditional_exceptions', 0) + 1
+                continue
             c['network'] += 1
             if rule.startswith('/') and rule.endswith('/'):
                 c['regex'] += 1
@@ -179,8 +188,10 @@ def main():
             c = counts[name]
             handle.write('%s\n  %s\n  Licence: %s\n' % (name, url, licence))
             handle.write('  rules read %d, host rules used %d, path rules used %d, '
-                         'cosmetic rules not used %d, regex rules not used %d\n\n'
+                         'cosmetic rules not used %d, regex rules not used %d\n'
                          % (c['lines'], c['host_only'], c['host_path'], c['cosmetic'], c['regex']))
+            handle.write('  conditional exceptions not used %d\n\n'
+                         % c['conditional_exceptions'])
         handle.write('The hosts from StevenBlack\'s unified list that shipped before are kept.\n')
 
     print('existing hosts            %7d' % len(existing))
@@ -188,6 +199,8 @@ def main():
     print('merged, unique            %7d  (%.2f MB as 8-byte hashes)'
           % (blocked_count, blocked_bytes / 1048576.0))
     print('exception hosts           %7d  (%d bytes)' % (exc_count, exc_bytes))
+    print('conditional exceptions    %7d  (not used: their conditions cannot be honoured)'
+          % sum(c['conditional_exceptions'] for c in counts.values()))
     print('path rules                %7d' % len(path_lines))
     for name, _, _ in LISTS:
         c = counts[name]
