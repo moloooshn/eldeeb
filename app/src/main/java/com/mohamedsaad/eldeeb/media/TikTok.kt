@@ -169,11 +169,32 @@ object TikTok {
         .replace("\\u003D", "=")
         .replace("\\u003d", "=")
 
-    /** Fetches the page as a phone would; returns the page and the cookies it collected. */
+    /**
+     * Fetches the page as a phone would; returns the page and the cookies it collected.
+     *
+     * A short link (vm.tiktok.com, vt.tiktok.com) or a link opened cold answers with a redirect,
+     * and without a cookie from the site first that redirect lands on the home page, which has no
+     * post in it. A video link arrives exactly the way a photo post does, so it gets the same
+     * steps the photo path already had: visit the site once for a cookie, follow the link, and if
+     * what came back still has no post, fetch the address the redirect pointed at, then the same
+     * address again as a desktop browser. Only the last resort costs an extra request.
+     */
     fun fetch(url: String): Pair<Page, String>? {
-        val (body, jar) = fetchHtml(url) ?: return null
-        val page = parse(body) ?: return null
-        return page to jar
+        val first = fetchPage(url) ?: return null
+        parse(first.html)?.let { return it to first.jar }
+
+        runCatching { fetchPage("https://www.tiktok.com/") }
+        val second = fetchPage(url) ?: return null
+        parse(second.html)?.let { return it to second.jar }
+
+        val landing = second.landed
+        if (!landing.isNullOrBlank() && landing != url) {
+            val third = fetchPage(landing) ?: return null
+            parse(third.html)?.let { return it to third.jar }
+        }
+        val desktop = fetchPage(if (landing.isNullOrBlank()) url else landing, DESKTOP_UA) ?: return null
+        parse(desktop.html)?.let { return it to desktop.jar }
+        return null
     }
 
     /** The HTML alone, for telling a photo post from a video before giving up on it. */
