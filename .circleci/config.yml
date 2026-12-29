@@ -193,7 +193,12 @@ jobs:
             # name it explicitly, so the read-only key is never the one on offer.
             # The key travels base64-encoded. Pasting the PEM straight into the env var lost
             # its line breaks, and ssh then failed to load it: "error in libcrypto".
-            : "${DEPLOY_KEY_B64:?DEPLOY_KEY_B64 is not set: the builds branch cannot be pushed}"
+            if [ -z "${DEPLOY_KEY_B64:-}" ]; then
+              # No secret on this project: the artifact stored above is still the file, and
+              # failing here only hid the test result that follows. Said plainly, then skipped.
+              echo "DEPLOY_KEY_B64 is not set: skipping the builds-branch copy (artifact above is the APK)"
+              exit 0
+            fi
             mkdir -p "$HOME/.ssh"
             printf '%s' "$DEPLOY_KEY_B64" | base64 -d > "$HOME/.ssh/eldeeb_deploy"
             chmod 600 "$HOME/.ssh/eldeeb_deploy"
@@ -213,6 +218,10 @@ jobs:
       # if a test fails, the job is red and says which test, after the signed APK is stored.
       - run:
           name: Unit tests
+          # Runs even when the step before it failed: the publish step fails on a project
+          # that has no DEPLOY_KEY_B64, and a missing secret is no reason to withhold the
+          # test result that says whether the app itself is sound.
+          when: always
           no_output_timeout: 20m
           command: |
             # The APK step leaves a 3 GB daemon resident; starting a second one on a 4 GB
