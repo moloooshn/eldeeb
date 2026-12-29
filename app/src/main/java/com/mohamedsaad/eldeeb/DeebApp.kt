@@ -30,14 +30,17 @@ class DeebApp : Application() {
         media = MediaResolver(this)
         // A crash takes the process with it, and the download list lived in it. The rows are
         // written to disk on every poll already; this writes them once more, at the moment
-        // the process is going, so even a crash nobody has reproduced leaves the list behind.
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { engine.flushActive() }
-            previous?.uncaughtException(thread, error)
-        }
+        // the process is going. The reason it went is written too: a crash with no trace is a
+        // crash nobody can fix, and the log it lands in is the one he can send with one tap.
+        Crash.install(this) { engine.flushActive() }
         // Unpacking the Python runtime takes a moment; doing it off the main thread keeps the
         // first screen responsive and means the first video link finds it ready.
-        thread(name = "ytdlp-init", isDaemon = true) { media.init() }
+        thread(name = "ytdlp-init", isDaemon = true) {
+            // Android remembers how the previous runs ended, and the crashes that happened
+            // before this build are the ones worth reading. Off the main thread: it touches
+            // the disk, and the first screen does not wait for it.
+            Crash.recordPreviousExits(this)
+            media.init()
+        }
     }
 }

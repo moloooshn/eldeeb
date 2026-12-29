@@ -958,6 +958,8 @@ private fun shareEngineLog(context: android.content.Context) {
         context.startActivity(
             Intent.createChooser(send, Strings.get(R.string.root_send_engine_log)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+        // The banner on the list has done its job: the trace has been sent.
+        com.mohamedsaad.eldeeb.Crash.clear(context)
     }
     if (shared.isFailure) {
         Toast.makeText(context, Strings.get(R.string.root_cannot_share), Toast.LENGTH_SHORT).show()

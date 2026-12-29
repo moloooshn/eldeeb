@@ -23,6 +23,7 @@ import com.mohamedsaad.eldeeb.engine.EngineState
 import com.mohamedsaad.eldeeb.ui.formatBytes
 import com.mohamedsaad.eldeeb.ui.formatEta
 import com.mohamedsaad.eldeeb.ui.formatSpeed
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,7 +40,17 @@ import kotlinx.coroutines.launch
  */
 class DownloadService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /**
+     * The notification is refreshed from here, on the main thread, for as long as a download
+     * runs. Without a handler of its own an exception in that loop goes to the thread's default
+     * handler, which on Android kills the process - a crash while a download is running, with
+     * nothing on screen to say why. The handler keeps the app up and writes the reason down.
+     */
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error ->
+            com.mohamedsaad.eldeeb.Crash.note(this, "service", error)
+        },
+    )
     private var watchJob: Job? = null
     private var idleSince: Long? = null
 
@@ -53,7 +64,11 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as DeebApp
         app.engine.startIfNeeded()
-        startForegroundCompat(buildNotification(app.engine.state.value))
+        // A foreground start is refused in some background states on Android 12 and later, and
+        // the refusal throws on the main thread: the app closed, and the download with it. The
+        // notification is best-effort; the download is not.
+        runCatching { startForegroundCompat(buildNotification(app.engine.state.value)) }
+            .onFailure { com.mohamedsaad.eldeeb.Crash.note(this, "foreground", it) }
         if (watchJob == null) {
             watchJob = scope.launch {
                 app.engine.state.collect { state ->

@@ -145,6 +145,7 @@
     <string name="home_delete_title">حذف من القائمة</string>
     <string name="home_delete">حذف</string>
     <string name="home_cancel">إلغاء</string>
+    <string name="home_crash_banner">التطبيق قفل فجأة في مرة من المرات، والسبب اتسجل. ابعت السجل من الإعدادات عشان يتصلح.</string>
     <string name="home_wifi_note">مستني واي فاي — التحميل هيبدأ لوحده أول ما الشبكة ترجع.</string>
     <string name="home_new_download">تحميل جديد</string>
     <string name="home_all">الكل</string>
@@ -355,6 +356,9 @@
     <string name="err_checksum">الملف نزل بس فحص السلامة فشل، فاتشال.</string>
     <string name="err_stream">ده بث مباشر مش ملف، ومحتاج ffmpeg عشان يتجمّع.</string>
     <string name="err_engine">محرك التحميل اتلخبط. اقفل التطبيق وافتحه تاني.</string>
+    <string name="err_stalled">التحميل وقف من غير ما ينزل ولا بايت لمدة دقيقتين، فاتقفل. جرّب تحاول تاني.</string>
+    <string name="err_stalled_waiting">الصف فضل مستني دوره ربع ساعة من غير ما يتحرك، فاتقفل.</string>
+    <string name="err_no_url_for_resume">الرابط مش محفوظ للصف ده، فمش ممكن يكمّل لوحده. نزّله من جديد.</string>
     <string name="vip_header">الديب VIP</string>
     <string name="vip_free_now">التطبيق مجاني دلوقتي</string>
     <string name="vip_free_body">كل حاجة في النسخة دي مفتوحة وشغالة. مفيش ميزة مقفولة، ومفيش دفع، ومفيش حاجة مستنية.</string>

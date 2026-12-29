@@ -148,6 +148,7 @@
     <string name="home_delete_title">Remove from the list</string>
     <string name="home_delete">Delete</string>
     <string name="home_cancel">Cancel</string>
+    <string name="home_crash_banner">The app closed on its own at some point, and the reason was recorded. Send the log from Settings so it can be fixed.</string>
     <string name="home_wifi_note">Waiting for Wi-Fi - the download starts on its own when the network is back.</string>
     <string name="home_new_download">New download</string>
     <string name="home_all">All</string>
@@ -358,6 +359,9 @@ or start from the browser. The download begins right away.</string>
     <string name="err_checksum">The file downloaded but the integrity check failed, so it was removed.</string>
     <string name="err_stream">This is a live stream, not a file, and it needs ffmpeg to be assembled.</string>
     <string name="err_engine">The download engine got confused. Close the app and open it again.</string>
+    <string name="err_stalled">The download stopped without a single byte arriving for two minutes, so it was ended. Try it again.</string>
+    <string name="err_stalled_waiting">This row waited its turn for a quarter of an hour without moving, so it was ended.</string>
+    <string name="err_no_url_for_resume">The link was not saved for this row, so it cannot continue by itself. Download it again.</string>
     <string name="vip_header">El-Deeb VIP</string>
     <string name="vip_free_now">The app is free right now</string>
     <string name="vip_free_body">Everything in this version is open and working. Nothing is locked, there is no payment, and nothing is waiting.</string>
