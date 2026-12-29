@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -232,7 +233,14 @@ fun DeebTheme(mode: String = "dark", content: @Composable () -> Unit) {
     // English left to right, and a screen laid out the wrong way is a broken screen.
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language.orEmpty()
     val direction = if (language.startsWith("ar")) LayoutDirection.Rtl else LayoutDirection.Ltr
-    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+    // Mo: «كبر الخطوط في التطبيق». Every size in this app is written in sp, so the one number
+    // that moves all of them is the font scale - raised here once, and the dp layout stays
+    // exactly as it is, so no row is pushed out of place by a bigger word. A quarter bigger is
+    // enough to read comfortably and small enough that the longest Arabic sentence on a card
+    // still fits on its two lines.
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    val bigger = androidx.compose.ui.unit.Density(base.density, base.fontScale * 1.25f)
+    CompositionLocalProvider(LocalLayoutDirection provides direction, LocalDensity provides bigger) {
         MaterialTheme(
             colorScheme = if (dark) DeebScheme else DeebLightScheme,
             typography = DeebTypography,
