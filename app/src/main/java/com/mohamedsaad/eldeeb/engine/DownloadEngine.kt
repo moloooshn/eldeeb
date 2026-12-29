@@ -3,6 +3,7 @@ package com.mohamedsaad.eldeeb.engine
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import com.mohamedsaad.eldeeb.Crash
 import com.mohamedsaad.eldeeb.PlainError
 import com.mohamedsaad.eldeeb.R
 import com.mohamedsaad.eldeeb.files.FileSaver
@@ -20,6 +21,7 @@ import com.mohamedsaad.eldeeb.service.DownloadService
 import com.mohamedsaad.eldeeb.ui.Strings
 import com.mohamedsaad.eldeeb.settings.SettingsStore
 import com.mohamedsaad.eldeeb.settings.SpeedSettings
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,7 +79,22 @@ class DownloadEngine(
     /** gids already written to the history, so a poll does not rewrite the same row. */
     private val recorded = HashSet<String>()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * Everything the engine does for a long time happens here: the poll, the aria2 process
+     * reader, a stream being assembled, a file being copied into Downloads.
+     *
+     * The SupervisorJob keeps one failure from cancelling its siblings, but it does not stop the
+     * exception: a coroutine that throws with no handler of its own hands the exception to the
+     * thread's default handler, and on Android that kills the process. That is what a crash in
+     * the middle of a download looks like from the outside - a few megabytes arrive, something
+     * in the failure path throws, and the app closes. The handler keeps the app alive and puts
+     * the trace in the log he can send.
+     */
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
+            Crash.note(context, "engine", error)
+        },
+    )
 
     /**
      * The downloads that are not finished, on disk.
@@ -101,6 +118,18 @@ class DownloadEngine(
 
     /** aria2 gid -> the URL it was asked for. */
     private val urlByAriaGid = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** gid -> the byte count last seen and when it was first seen at that count. */
+    private val stallSamples = HashMap<String, StallWatch.Sample>()
+
+    /** Rows the watch has already ended: one end per row, never a loop. */
+    private val stallEnded = HashSet<String>()
+
+    /** gid -> the sentence that ends it, for a row that has to fail whatever aria2 says. */
+    private val forced = HashMap<String, String>()
+
+    /** gids the network coming back has already given their one automatic retry. */
+    private val autoResumed = HashSet<String>()
 
     /** aria2 gids already handed to the platform stack: one retry, not a loop. */
     private val triedPlatform = java.util.Collections.newSetFromMap(
@@ -165,7 +194,14 @@ class DownloadEngine(
         if (_state.value.running || booting) return
         booting = true
         _state.value = _state.value.copy(starting = true, engineError = null)
-        scope.launch { boot() }
+        scope.launch {
+            // A boot that throws used to take the process with it. Now the reason is written
+            // and the row says the engine could not start, which is a thing he can act on.
+            runCatching { boot() }.onFailure { error ->
+                Crash.note(context, "boot", error)
+                fail(Strings.get(R.string.err_engine))
+            }
+        }
     }
 
     private suspend fun boot() {
@@ -367,63 +403,148 @@ class DownloadEngine(
     private suspend fun pollLoop() {
         val rpc = client ?: return
         while (scope.isActive) {
-            val settings = settingsStore.settings.value
-            val onWifi = network.isWifi.value
-
-            if (settings.wifiOnly && !onWifi) {
-                if (!pausedForWifi) {
-                    runCatching { rpc.pauseAll() }
-                    pausedForWifi = true
-                }
-            } else if (pausedForWifi) {
-                runCatching { rpc.unpauseAll() }
-                pausedForWifi = false
+            try {
+                pollOnce(rpc)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failed: Throwable) {
+                // One bad pass is not the end of the engine: the reason goes to the log and
+                // the next pass tries again. A poll that threw used to take the whole app
+                // down with it, which is what a crash in the middle of a download was.
+                Crash.note(context, "poll", failed)
             }
-
-            val items = DownloadReconcile.apply(
-                items = runCatching { snapshot(rpc) }.getOrElse { emptyList() },
-                // The row follows the file. aria2 can fail a download the app's own stack then
-                // finishes, and the row used to keep saying "failed" over a file that was
-                // sitting on the phone.
-                sizeOf = { row ->
-                    val file = File(row.dir.ifBlank { downloadDir.absolutePath }, row.name)
-                    if (file.exists()) file.length() else null
-                },
-                urlOf = { row -> urlByGid[row.gid] },
-            )
-            if (!restored) {
-                restored = true
-                adopt(items)
-            }
-            retryRefusedHandshakes(items)
-            retryAfterHandshakeFailure(items, rpc, settings)
-            recordHistory(items)
-            // A stream moves bytes too: its speed belongs in the summary, or the header reads
-            // zero while a film is downloading right under it.
-            val streams = hlsItems()
-            val total = items.filter { it.status == DownloadItem.Status.ACTIVE }.sumOf { it.speedBps } +
-                streams.filter { it.status == DownloadItem.Status.ACTIVE }.sumOf { it.speedBps }
-            speedMeter.add(total)
-            // The bytes are judged before they are published: a page saved as a file must never
-            // reach Downloads/ElDeeb and must never show as a finished download.
-            verifyFinished(items)
-            sniffFinished(items)
-            publishFinished(items, settings)
-
-            val shown = items + blobItems() + streams + fallbacks.values.toList()
-            _state.value = _state.value.copy(
-                items = shown,
-                urls = shown.mapNotNull { row -> urlByGid[row.gid]?.let { row.gid to it } }.toMap(),
-                totalSpeed = total,
-                peakSpeed = speedMeter.peak(),
-                speedSeries = speedMeter.series(),
-                waitingForWifi = pausedForWifi,
-                unlimitedNow = unlimitedNow(settings),
-                notices = notices.toMap(),
-            )
-            persistActive(_state.value.items)
             delay(700)
         }
+    }
+
+    /** One pass: read aria2, judge every row, show it, and remember what is in flight. */
+    private suspend fun pollOnce(rpc: Aria2Client) {
+        val settings = settingsStore.settings.value
+        val onWifi = network.isWifi.value
+
+        if (settings.wifiOnly && !onWifi) {
+            if (!pausedForWifi) {
+                runCatching { rpc.pauseAll() }
+                pausedForWifi = true
+            }
+        } else if (pausedForWifi) {
+            runCatching { rpc.unpauseAll() }
+            pausedForWifi = false
+        }
+
+        val judged = DownloadReconcile.apply(
+            items = runCatching { snapshot(rpc) }.getOrElse { emptyList() },
+            // The row follows the file. aria2 can fail a download the app's own stack then
+            // finishes, and the row used to keep saying "failed" over a file that was
+            // sitting on the phone.
+            sizeOf = { row ->
+                val file = File(row.dir.ifBlank { downloadDir.absolutePath }, row.name)
+                if (file.exists()) file.length() else null
+            },
+            urlOf = { row -> urlByGid[row.gid] },
+        )
+        // A row that has not moved a byte in minutes is not downloading, whatever aria2 says.
+        val items = judgeRows(judged, rpc)
+        if (!restored) {
+            restored = true
+            adopt(items)
+        }
+        retryRefusedHandshakes(items)
+        retryAfterHandshakeFailure(items, rpc, settings)
+        recordHistory(items)
+        // A stream moves bytes too: its speed belongs in the summary, or the header reads
+        // zero while a film is downloading right under it.
+        val streams = hlsItems()
+        val total = items.filter { it.status == DownloadItem.Status.ACTIVE }.sumOf { it.speedBps } +
+            streams.filter { it.status == DownloadItem.Status.ACTIVE }.sumOf { it.speedBps }
+        speedMeter.add(total)
+        // The bytes are judged before they are published: a page saved as a file must never
+        // reach Downloads/ElDeeb and must never show as a finished download.
+        verifyFinished(items)
+        sniffFinished(items)
+        publishFinished(items, settings)
+
+        val shown = items + blobItems() + streams + fallbacks.values.toList()
+        _state.value = _state.value.copy(
+            items = shown,
+            urls = shown.mapNotNull { row -> urlByGid[row.gid]?.let { row.gid to it } }.toMap(),
+            totalSpeed = total,
+            peakSpeed = speedMeter.peak(),
+            speedSeries = speedMeter.series(),
+            waitingForWifi = pausedForWifi,
+            unlimitedNow = unlimitedNow(settings),
+            notices = notices.toMap(),
+        )
+        persistActive(_state.value.items)
+    }
+
+    /**
+     * Ends the rows that will never end themselves.
+     *
+     * aria2 can hold a transfer open on a connection that is gone, retry a link that answers
+     * nothing, or leave a row in a queue that will not move. The row then spins for ever - which
+     * is exactly what he described: it takes a very long time and neither finishes nor fails.
+     * The watch gives such a row one honest outcome and a sentence that says why.
+     *
+     * A row can also be ended from elsewhere in the engine (an unpause aria2 refused, a link
+     * that is no longer known); those land in [forced] and are applied here, on every pass, so
+     * the reason cannot be washed away by the next snapshot.
+     */
+    private fun judgeRows(items: List<DownloadItem>, rpc: Aria2Client): List<DownloadItem> {
+        val now = System.currentTimeMillis()
+        val out = ArrayList<DownloadItem>(items.size)
+        for (item in items) {
+            val said = forced[item.gid]
+            if (said != null) {
+                out += item.copy(status = DownloadItem.Status.ERROR, error = said, speedBps = 0L)
+                continue
+            }
+            if (item.isHls || item.isBlob) {
+                out += item
+                continue
+            }
+            val previous = stallSamples[item.gid]
+            val stuck = item.gid !in stallEnded &&
+                StallWatch.isStalled(item.status, item.doneBytes, previous, now)
+            val sample = StallWatch.observe(item.status, item.doneBytes, previous, now)
+            if (sample == null) stallSamples.remove(item.gid) else stallSamples[item.gid] = sample
+            if (!stuck) {
+                out += item
+                continue
+            }
+            stallEnded.add(item.gid)
+            val reason = if (item.status == DownloadItem.Status.WAITING) {
+                Strings.get(R.string.err_stalled_waiting)
+            } else {
+                Strings.get(R.string.err_stalled)
+            }
+            out += item.copy(status = DownloadItem.Status.ERROR, error = reason, speedBps = 0L)
+            // Out of aria2 as well: left there it is handed back on the next pass and the row
+            // looks alive again with the same dead connection behind it.
+            runCatching { rpc.remove(item.gid) }
+            runCatching { rpc.removeResult(item.gid) }
+            engineLines.addLast("stalled: " + item.name)
+        }
+        return out
+    }
+
+    /** Ends a row with a reason, on screen and in the history, without touching its bytes. */
+    private fun markFailed(gid: String, reason: String) {
+        forced[gid] = reason
+        fallbacks[gid]?.let { row ->
+            fallbacks[gid] = row.copy(status = DownloadItem.Status.ERROR, error = reason, speedBps = 0L)
+            emitFallbacks()
+            return
+        }
+        _state.value = _state.value.copy(
+            items = _state.value.items.map { item ->
+                if (item.gid == gid) {
+                    item.copy(status = DownloadItem.Status.ERROR, error = reason, speedBps = 0L)
+                } else {
+                    item
+                }
+            },
+        )
     }
 
     /**
@@ -1464,6 +1585,11 @@ private fun sniffFinished(items: List<DownloadItem>) {
         if (failed.isEmpty()) return
         scope.launch {
             for (item in failed) {
+                // One automatic retry per row per run. Without this every network event - and
+                // mobile data hands out several - re-added the same dead row, and a row the
+                // watch had just ended was resurrected on the next flap.
+                if (!autoResumed.add(item.gid)) continue
+                if (item.gid in stallEnded) continue
                 val url = urlByGid[item.gid]?.takeIf { it.isNotBlank() } ?: continue
                 runCatching { client?.remove(item.gid) }
                 // Same folder, same name, no fresh name: the retry lands on the half-file.
@@ -1541,7 +1667,25 @@ private fun sniffFinished(items: List<DownloadItem>) {
                 return
             }
         }
-        scope.launch { client?.let { runCatching { it.unpause(gid) } } }
+        // A paused row that aria2 no longer knows about - the engine was restarted, or the row
+        // came back from the disk - answers unpause with an error, and the row then sits there
+        // for ever: the dead button. If aria2 will not take it back, the link goes in again into
+        // the same file; if there is no link left, the row says so instead of waiting.
+        scope.launch {
+            val rpc = client
+            val taken = rpc != null && runCatching { rpc.unpause(gid) }.isSuccess
+            if (taken) return@launch
+            val row = _state.value.items.firstOrNull { it.gid == gid } ?: return@launch
+            val url = urlByGid[gid].orEmpty()
+            if (url.isNotBlank()) {
+                recorded.remove(gid)
+                forgotten.add(gid)
+                _state.value = _state.value.copy(items = _state.value.items.filterNot { it.gid == gid })
+                add(url, row.dir, row.name, unique = false)
+            } else {
+                markFailed(gid, Strings.get(R.string.err_no_url_for_resume))
+            }
+        }
     }
 
     fun remove(gid: String) {
