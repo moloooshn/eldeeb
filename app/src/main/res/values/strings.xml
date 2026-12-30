@@ -114,7 +114,7 @@
     <string name="home_clear_all_history">امسح السجل كله</string>
     <string name="home_clear_all_history_q">هيتمسح السجل كله. الملفات اللي نزلت بتفضل مكانها. متأكد؟</string>
     <string name="set_battery_title">استثناء من توفير البطارية</string>
-    <string name="set_battery_sub">بيخلي التحميل يكمّل وهو في الخلفية بدل ما أندرويد يقفل التطبيق</string>
+    <string name="set_battery_sub">يخلّي التحميل يكمّل والشاشة مقفولة</string>
     <string name="set_battery_hint">اختار «الديب» من القايمة وخليه «مش محسّن» عشان التحميل يكمّل وهو مقفول.</string>
     <string name="set_group_browser_load">المتصفح</string>
     <string name="set_browser_images">حمّل الصور في المتصفح</string>

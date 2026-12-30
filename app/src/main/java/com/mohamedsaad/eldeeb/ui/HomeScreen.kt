@@ -417,8 +417,11 @@ private fun FilterRow(
     items: List<DownloadItem>,
     onSelect: (Filter) -> Unit,
 ) {
+    // Each chip takes the width its label needs, and the row scrolls if they do not all fit.
+    // Equal weights forced "تم التحميل" to wrap inside its chip, which made that chip twice as
+    // tall as the others - one uneven row that reads as sloppy.
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Filter.entries.forEach { f ->
@@ -431,7 +434,6 @@ private fun FilterRow(
                 tintAlways = true,
                 count = items.count { f.accepts(it) },
                 onClick = { onSelect(f) },
-                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -602,11 +604,15 @@ private fun DownloadCard(
                 Spacer(Modifier.weight(1f))
                 Column(modifier = Modifier.weight(3f), horizontalAlignment = Alignment.End) {
                     Text(
-                        text = Bidi.auto(item.name),
+                        text = Bidi.auto(shortName(item.name)),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        // One line, always. Wrapped at the width, a name broke in the middle of
+                        // its extension - "alnada-3.3.12-play.a" over "pk" - which reads as two
+                        // files. The middle goes first, because the end is what says what the
+                        // file is.
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(3.dp))
@@ -1069,6 +1075,23 @@ private fun percentLabel(item: DownloadItem, publishing: Boolean): String = when
     // moving file is a lie; the row says the size is unknown and shows the bytes instead.
     item.totalBytes <= 0L -> Strings.get(R.string.home_size_unknown_short)
     else -> Bidi.ltr((item.progress * 100).toInt().toString() + "%")
+}
+
+/**
+ * A file name on one line, with the middle taken out when it is too long to show whole.
+ *
+ * The end of a name is the part that says what the file is (".mp4", ".apk"), so the middle is
+ * what goes. A wrapped name split at the width looked like two different files.
+ *
+ * Twenty characters is what the rendered card holds at 15sp in its name column before it
+ * truncates; the screenshot that showed "alnada-3.3.12-play.a" over "pk" is where the number
+ * comes from. The full name is still in the details sheet.
+ */
+internal fun shortName(name: String, max: Int = 20): String {
+    if (name.length <= max) return name
+    val tail = (max - 1) / 2 + 4
+    val head = max - 1 - tail
+    return name.take(head) + "…" + name.takeLast(tail)
 }
 
 private fun sizeLine(item: DownloadItem): String = when {

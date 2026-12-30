@@ -154,6 +154,9 @@ fun PillChip(
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) accent else if (tintAlways) accent.copy(alpha = 0.88f) else DeebMuted,
+                // A chip is one line tall, or the row it sits in looks broken.
+                maxLines = 1,
+                softWrap = false,
             )
             if (count != null) {
                 Spacer(Modifier.width(4.dp))
