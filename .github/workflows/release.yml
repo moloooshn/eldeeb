@@ -131,8 +131,14 @@ jobs:
         id: tests
         continue-on-error: false
         run: |
+          # The release build leaves a 3 GB daemon resident. Starting a second one beside it is
+          # what killed this step on the other runner with "daemon disappeared unexpectedly"
+          # before a single test ran - the same failure looks like a test failure and produces
+          # no result files at all. Stop the old daemon, then use a heap that fits beside
+          # Gradle's own overhead.
+          gradle --stop || true
           gradle :app:testDebugUnitTest --console=plain --max-workers=2 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+            -Dorg.gradle.jvmargs="-Xmx1500m -XX:MaxMetaspaceSize=512m"
 
       - name: Test totals
         if: always()
@@ -148,6 +154,39 @@ jobs:
                   t += a; s += b; f += c; e += d
           print(f"tests={t} skipped={s} failures={f} errors={e}")
           PY
+
+      - name: Test report as a file
+        if: always()
+        run: |
+          python3 - <<'PY' > test-report.txt
+          import glob, re
+          t = s = f = e = 0
+          failing = []
+          files = sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml'))
+          for p in files:
+              txt = open(p, encoding='utf-8', errors='replace').read()
+              m = re.search(r'tests="(\d+)"\s+skipped="(\d+)"\s+failures="(\d+)"\s+errors="(\d+)"', txt)
+              if m:
+                  a, b, c, d = map(int, m.groups())
+                  t += a; s += b; f += c; e += d
+              for case in re.finditer(r'<testcase name="([^"]+)" classname="([^"]+)"[^>]*>(.*?)</testcase>', txt, re.S):
+                  name, cls, body = case.groups()
+                  if '<failure' in body or '<error' in body:
+                      msg = re.search(r'message="([^"]{0,400})"', body)
+                      failing.append(cls + "." + name + (" | " + msg.group(1) if msg else ""))
+          print("tests=%d skipped=%d failures=%d errors=%d result_files=%d" % (t, s, f, e, len(files)))
+          if not files:
+              print("NO RESULT FILES: the test task never wrote a report - the JVM died before it ran.")
+          for x in failing:
+              print("FAIL " + x)
+          PY
+          cat test-report.txt
+
+      - name: Publish the test report
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          files: test-report.txt
 
       - name: Test summary on the run page
         if: always()
