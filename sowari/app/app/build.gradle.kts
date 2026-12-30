@@ -74,7 +74,9 @@ android {
             externalNativeBuild {
                 cmake {
                     // The ABIs Lumen ships; elsewhere RAW falls back to Android's own decoder.
-                    abiFilters += listOf("arm64-v8a", "x86_64")
+                    // His phone is arm64-v8a (Motorola Edge 60, MediaTek). One copy of the
+                    // native libraries, because the file has to fit through a 50 MB channel.
+                    abiFilters += listOf("arm64-v8a")
                     arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-30")
                 }
             }
