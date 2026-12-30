@@ -1,0 +1,144 @@
+name: release
+
+# The same build CircleCI runs, on GitHub's runners: JDK 17, Gradle 8.9, the release keystore
+# from repository secrets, and the APK stored as an artifact. Nothing here builds on a plain
+# push - a tag is what makes a build, which is why a broken commit never burns one.
+#
+# Secrets, set in Settings -> Secrets and variables -> Actions, never in this file:
+#   KEYSTORE_BASE64    the release keystore, base64-encoded
+#   KEYSTORE_PASSWORD  the keystore's store password
+#   KEY_ALIAS          eldeeb
+#   KEY_PASSWORD       the key password
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.9
+        run: |
+          if [ ! -d "$HOME/gradle-8.9" ]; then
+            curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+            unzip -q /tmp/gradle.zip -d "$HOME"
+          fi
+          echo "$HOME/gradle-8.9/bin" >> "$GITHUB_PATH"
+
+      - name: SDK components
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+            set +e
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+              "platforms;android-35" "build-tools;35.0.0"
+            RC=${PIPESTATUS[1]}
+            set -e
+            [ "$RC" -eq 0 ] || { echo "sdkmanager failed with status $RC" >&2; exit 1; }
+          fi
+          echo "platform 35: $([ -d "$SDK/platforms/android-35" ] && echo present)"
+          echo "build-tools 35.0.0: $([ -d "$SDK/build-tools/35.0.0" ] && echo present)"
+          # The repository carries a local.properties for a machine that does not exist here.
+          printf 'sdk.dir=%s\n' "$SDK" > local.properties
+
+      # The keystore is decoded here, used, and never printed.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "KEYSTORE_BASE64 is not set: a release build cannot be signed." >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/signing"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$HOME/signing/eldeeb2.jks"
+          chmod 600 "$HOME/signing/eldeeb2.jks"
+          SIZE=$(wc -c < "$HOME/signing/eldeeb2.jks")
+          MAGIC=$(od -An -tx1 -N4 "$HOME/signing/eldeeb2.jks" | tr -d ' \n')
+          echo "keystore bytes: $SIZE magic: $MAGIC"
+          [ "$SIZE" -ge 2000 ] || { echo "decoded keystore is $SIZE bytes: check KEYSTORE_BASE64" >&2; exit 1; }
+          case "$MAGIC" in
+            feedfeed|30*) : ;;
+            *) echo "decoded keystore has an unknown header ($MAGIC): check KEYSTORE_BASE64" >&2; exit 1 ;;
+          esac
+          keytool -list -keystore "$HOME/signing/eldeeb2.jks" \
+            -storepass:env KEYSTORE_PASSWORD -alias "${KEY_ALIAS:-eldeeb}" > /dev/null \
+            || { echo "keytool cannot open the keystore: check the password and alias secrets" >&2; exit 1; }
+          echo "KEYSTORE_PATH=$HOME/signing/eldeeb2.jks" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=${KEY_ALIAS:-eldeeb}" >> "$GITHUB_ENV"
+
+      - name: CA bundle parses with OpenSSL
+        run: |
+          openssl version
+          openssl crl2pkcs7 -nocrl -certfile app/src/main/assets/cacert.pem -out /dev/null
+          echo "certificates: $(grep -c 'BEGIN CERTIFICATE' app/src/main/assets/cacert.pem)"
+
+      - name: Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle :app:assembleRelease --console=plain --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+
+      - name: Unit tests
+        continue-on-error: false
+        run: |
+          gradle :app:testDebugUnitTest --console=plain --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+
+      - name: Checksums and certificate
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+          echo "apk: $APK"
+          ls -l "$APK"
+          sha256sum "$APK" | tee sha256.txt
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --print-certs "$APK" | head -5 || true
+
+      - name: Test totals
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          t = s = f = e = 0
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              m = re.search(r'tests="(\d+)"\s+skipped="(\d+)"\s+failures="(\d+)"\s+errors="(\d+)"',
+                            open(p, encoding='utf-8', errors='replace').read(4000))
+              if m:
+                  a, b, c, d = map(int, m.groups())
+                  t += a; s += b; f += c; e += d
+          print(f"tests={t} skipped={s} failures={f} errors={e}")
+          PY
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldeeb-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            sha256.txt
+            app/build/screenshots/**
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/build/outputs/apk/release/*.apk
+            sha256.txt
