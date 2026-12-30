@@ -96,12 +96,6 @@ jobs:
           gradle :app:assembleRelease --console=plain --max-workers=2 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
 
-      - name: Unit tests
-        continue-on-error: false
-        run: |
-          gradle :app:testDebugUnitTest --console=plain --max-workers=2 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
-
       - name: Checksums and certificate
         run: |
           APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
@@ -110,21 +104,6 @@ jobs:
           sha256sum "$APK" | tee sha256.txt
           BT="$ANDROID_HOME/build-tools/35.0.0"
           "$BT/apksigner" verify --print-certs "$APK" | head -5 || true
-
-      - name: Test totals
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import glob, re
-          t = s = f = e = 0
-          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
-              m = re.search(r'tests="(\d+)"\s+skipped="(\d+)"\s+failures="(\d+)"\s+errors="(\d+)"',
-                            open(p, encoding='utf-8', errors='replace').read(4000))
-              if m:
-                  a, b, c, d = map(int, m.groups())
-                  t += a; s += b; f += c; e += d
-          print(f"tests={t} skipped={s} failures={f} errors={e}")
-          PY
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -142,3 +121,55 @@ jobs:
           files: |
             app/build/outputs/apk/release/*.apk
             sha256.txt
+
+      - name: Unit tests
+        id: tests
+        continue-on-error: false
+        run: |
+          gradle :app:testDebugUnitTest --console=plain --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+
+      - name: Test totals
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          t = s = f = e = 0
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              m = re.search(r'tests="(\d+)"\s+skipped="(\d+)"\s+failures="(\d+)"\s+errors="(\d+)"',
+                            open(p, encoding='utf-8', errors='replace').read(4000))
+              if m:
+                  a, b, c, d = map(int, m.groups())
+                  t += a; s += b; f += c; e += d
+          print(f"tests={t} skipped={s} failures={f} errors={e}")
+          PY
+
+      - name: Test summary on the run page
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, re
+          t = s = f = e = 0
+          failing = []
+          for p in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              txt = open(p, encoding='utf-8', errors='replace').read()
+              m = re.search(r'tests="(\d+)"\s+skipped="(\d+)"\s+failures="(\d+)"\s+errors="(\d+)"', txt)
+              if m:
+                  a, b, c, d = map(int, m.groups())
+                  t += a; s += b; f += c; e += d
+              for case in re.finditer(r'<testcase name="([^"]+)" classname="([^"]+)"[^>]*>(.*?)</testcase>', txt, re.S):
+                  name, cls, body = case.groups()
+                  if '<failure' in body or '<error' in body:
+                      msg = re.search(r'message="([^"]{0,300})"', body)
+                      failing.append(f"{cls}.{name}" + (" - " + msg.group(1) if msg else ""))
+          print("## eldeeb unit tests")
+          print()
+          print(f"**tests={t} skipped={s} failures={f} errors={e}**")
+          print()
+          if failing:
+              print("### failing")
+              for x in failing[:40]:
+                  print(f"- `{x}`")
+          PY
+          cat "$GITHUB_STEP_SUMMARY"
+
