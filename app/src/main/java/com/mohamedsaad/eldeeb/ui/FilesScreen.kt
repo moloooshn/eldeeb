@@ -233,14 +233,25 @@ private fun KindCard(kind: FileKind, summary: FileSummary, modifier: Modifier = 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // Two lines, not one: "2 ملف • 667 ميجا" in a third of the width ellipsised the
+            // size to "667....", which reads as a broken number rather than a small one.
             Text(
                 text = if (group.count == 0) Strings.get(R.string.files_none)
-                else Strings.get(R.string.files_kind_line, Bidi.ltr(group.count), Bidi.ltr(formatBytes(group.bytes))),
+                else Strings.get(R.string.files_kind_count, Bidi.ltr(group.count)),
                 fontSize = 11.sp,
                 color = DeebMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (group.count > 0) {
+                Text(
+                    text = Bidi.ltr(formatBytes(group.bytes)),
+                    fontSize = 11.sp,
+                    color = DeebMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -271,10 +282,8 @@ private fun FileRow(record: DownloadRecord, onOpen: () -> Unit, onDetails: () ->
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = Strings.get(
-                        R.string.files_row_line,
-                        Bidi.ltr(formatBytes(if (record.totalBytes > 0) record.totalBytes else record.doneBytes)),
-                        Bidi.ltr(dateOf(record.endedAt)),
+                    text = Bidi.ltr(
+                        formatBytes(if (record.totalBytes > 0) record.totalBytes else record.doneBytes),
                     ),
                     fontSize = 11.sp,
                     color = DeebMuted,

@@ -535,4 +535,5 @@
     <string name="files_details_body">الحجم: %1$s\nالتاريخ: %2$s\nالمكان: %3$s</string>
     <string name="files_close">تمام</string>
     <string name="home_files_counter">السجل والنشط: %1$s</string>
+    <string name="files_kind_count">%1$s ملف</string>
 </resources>

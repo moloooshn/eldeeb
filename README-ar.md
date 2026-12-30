@@ -11,7 +11,7 @@
 مانع إعلانات، وواجهة عربية مصرية بالكامل. تطبيق شخصي لصاحبه، مفيش إعلانات ومفيش تتبع.
 
 - الحزمة: `com.mohamedsaad.eldeeb.app`
-- الإصدار الحالي: `0.18.27` (versionCode 90)
+- الإصدار الحالي: `0.18.28` (versionCode 91)
 - minSdk 29 · targetSdk 35 · arm64-v8a فقط
 - Kotlin + Jetpack Compose · محرك التحميل aria2 مدمج كـ`.so` · المستخرج yt-dlp عبر
   `youtubedl-android`
