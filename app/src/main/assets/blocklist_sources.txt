@@ -7,7 +7,7 @@ used under its own licence; the licence text travels with the app.
 EasyList
   https://easylist.to/easylist/easylist.txt
   Licence: CC BY-SA 3.0 / GPLv3
-  rules read 87047, host rules used 53079, path rules used 1765, cosmetic rules not used 24998, regex rules not used 11
+  rules read 87059, host rules used 53091, path rules used 1765, cosmetic rules not used 24998, regex rules not used 11
   conditional host rules honoured 2192, conditional rules refused 2955
   conditional exceptions not used 720
 

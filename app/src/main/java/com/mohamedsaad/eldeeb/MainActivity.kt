@@ -37,9 +37,16 @@ class MainActivity : ComponentActivity() {
         // A video page goes to the overlay, not to this screen: he keeps his place in the app
         // he shared from, and the pick happens on a sheet over it.
         com.mohamedsaad.eldeeb.service.DownloadService.ensureStarted(this)
-        if (handOffToOverlay(intent)) return
-        sharedLink.value = extractLink(intent)
-        torrentFile.value = extractTorrent(intent)
+        // A relaunch hands the same intent back: the share that started this task is still on
+        // it. Handling it again resolved a link he had already dealt with and put the format
+        // sheet on screen by itself, which is what he saw. Only a genuinely new launch takes
+        // the intent; a screen coming back from the recent list, or from a rotation, does not.
+        // A download already being written is unaffected - that is restored by the engine.
+        if (savedInstanceState == null) {
+            if (handOffToOverlay(intent)) return
+            sharedLink.value = extractLink(intent)
+            torrentFile.value = extractTorrent(intent)
+        }
         setContent {
             val vm: DownloadsViewModel = viewModel()
             val settings by vm.settings.collectAsState()

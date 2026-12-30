@@ -83,7 +83,9 @@ class HlsTest : ArabicStringsTest() {
             HlsParser.parse(media, "https://cdn.example/index.m3u8")
             throw AssertionError("expected HlsDrmException")
         } catch (expected: HlsDrmException) {
-            assertTrue(expected.reason.contains("DRM"))
+            // The sentence he reads is Arabic and does not spell "DRM"; what the test is for is
+            // that the stream is refused with something to say, not saved as a broken file.
+            assertTrue("no reason given for the refusal", expected.reason.isNotBlank())
         }
     }
 

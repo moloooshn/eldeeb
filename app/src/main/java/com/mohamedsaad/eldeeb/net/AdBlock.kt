@@ -362,23 +362,37 @@ class AdBlock private constructor(
         }
 
         /**
-         * The conditional table: the same gap-encoded hashes, then three bytes of mask each.
+         * The conditional table: a gap-encoded hash followed by its three mask bytes, entry by
+         * entry.
          *
-         * The masks sit after the hash section, so the boundary is the number of varints that
-         * were just decoded - the reader does not need a length field to find it.
+         * The first version put every hash first and every mask after them, which cannot be
+         * read: the boundary is not written anywhere, so the reader ran past the last hash and
+         * decoded mask bytes as more hashes. Interleaved, each entry ends where its mask ends.
          */
         fun decodeConditional(bytes: ByteArray): Pair<IntArray, IntArray> {
-            val hashes = decodeGaps(bytes)
-            val masks = IntArray(hashes.size)
-            var at = bytes.size - hashes.size * 3
-            if (at < 0) return hashes to masks
-            for (i in masks.indices) {
-                masks[i] = (bytes[at].toInt() and 0xFF) or
+            val hashes = java.util.ArrayList<Int>(bytes.size / 4 + 1)
+            val masks = java.util.ArrayList<Int>(bytes.size / 4 + 1)
+            var at = 0
+            var value = 0
+            var shift = 0
+            while (at < bytes.size) {
+                val b = bytes[at].toInt() and 0xFF
+                at++
+                value += (b and 0x7F) shl shift
+                if (b and 0x80 != 0) {
+                    shift += 7
+                    continue
+                }
+                if (at + 3 > bytes.size) break
+                val mask = (bytes[at].toInt() and 0xFF) or
                     ((bytes[at + 1].toInt() and 0xFF) shl 8) or
                     ((bytes[at + 2].toInt() and 0xFF) shl 16)
                 at += 3
+                hashes.add(value)
+                masks.add(mask)
+                shift = 0
             }
-            return hashes to masks
+            return hashes.toIntArray() to masks.toIntArray()
         }
 
         private fun loadHashes(context: Context, asset: String): IntArray = runCatching {

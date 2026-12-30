@@ -296,23 +296,21 @@ def main():
         return len(hashes), os.path.getsize(target)
 
     def write_cond(target):
-        """Conditional host rules: the same gap-encoded hash list, then one 3-byte mask each.
+        """Conditional host rules: one entry per rule, a gap-encoded hash then its 3-byte mask.
 
-        The masks live after the hashes rather than beside them so the hash section is exactly
-        the format the other two tables use, and the reader finds the boundary by counting the
-        varints it just decoded.
+        The mask sits beside its hash rather than in a section after them: two sections need a
+        length to find the boundary, and a reader that guesses it reads mask bytes as varints
+        and invents entries.
         """
         ordered = sorted((fnv1a32(n), m) for n, m in cond_hosts.items())
-        gaps = bytearray()
-        masks = bytearray()
+        out = bytearray()
         previous = 0
         for value, mask in ordered:
-            gaps += varint(value - previous)
+            out += varint(value - previous)
             previous = value
-            masks += struct.pack('<I', mask)[:3]
+            out += struct.pack('<I', mask)[:3]
         with open(target, 'wb') as handle:
-            handle.write(bytes(gaps))
-            handle.write(bytes(masks))
+            handle.write(bytes(out))
         return len(ordered), os.path.getsize(target)
 
     blocked_count, blocked_bytes = write_hashes(merged, os.path.join(ASSETS, 'blocklist.bin'))
