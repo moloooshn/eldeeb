@@ -98,8 +98,10 @@ class LogoSheetTest {
         }
         y = rowTop + tallest + 74f
 
-        // 4. Adaptive-icon foreground layer, on its navy background.
-        c.drawText("4. adaptive foreground on #03143C", 60f, y, big)
+        // 4. Adaptive-icon foreground layer, on the launcher background colour the app ships
+        //    (res/values/colors.xml). It was the old navy until the icon changed; drawing the
+        //    shipped value keeps this sheet honest instead of showing a colour the app no longer has.
+        c.drawText("4. adaptive foreground on the shipped background, #000000", 60f, y, big)
         y += 26f
         rowTop = y
         x = 60f
@@ -107,7 +109,7 @@ class LogoSheetTest {
         listOf("mdpi", "xhdpi", "xxxhdpi").forEach { name ->
             val fg = bmp("src/main/res/mipmap-$name/ic_launcher_foreground.png")
             c.drawRoundRect(RectF(x, rowTop, x + side, rowTop + side), 38f, 38f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF03143C.toInt() })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() })
             c.save()
             c.clipRect(RectF(x, rowTop, x + side, rowTop + side))
             c.drawBitmap(fg, null, RectF(x, rowTop, x + side, rowTop + side), smooth)
