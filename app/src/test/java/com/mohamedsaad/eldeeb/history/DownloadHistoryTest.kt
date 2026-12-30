@@ -100,4 +100,43 @@ class DownloadHistoryTest {
         assertTrue(!File(file.parentFile, file.name + ".tmp").exists())
         assertEquals(2, DownloadHistory(file).also { it.load() }.records.value.size)
     }
+
+    @Test
+    fun theExplanationOnAFinishedFileSurvivesARestart() {
+        val file = tempFile()
+        val first = DownloadHistory(file)
+        first.load()
+        first.add(
+            record("gid-1").copy(
+                name = "film.ts",
+                note = "الصوت AC-3: اتحفظ TS عشان الصوت ميضيعش.",
+            ),
+        )
+        // A second instance over the same file is what a restart looks like: the note used to
+        // live on the row in memory and be gone here, leaving a .ts nobody could explain.
+        val afterRestart = DownloadHistory(file)
+        afterRestart.load()
+        val row = afterRestart.records.value.firstOrNull { it.id == "gid-1" }
+        assertTrue("the row is gone after a restart", row != null)
+        assertEquals(
+            "الصوت AC-3: اتحفظ TS عشان الصوت ميضيعش.",
+            row?.note,
+        )
+    }
+
+    @Test
+    fun aRowWrittenBeforeTheNoteExistedStillLoads() {
+        val file = tempFile()
+        file.writeText(
+            "[{\"id\":\"old-1\",\"name\":\"film.mp4\",\"url\":\"https://example.com/a\"," +
+                "\"dir\":\"/d\",\"total\":10,\"done\":10,\"outcome\":\"COMPLETE\"," +
+                "\"endedAt\":1700000000000,\"torrent\":false,\"reason\":\"\"," +
+                "\"rawError\":\"\",\"httpStatus\":0}]",
+        )
+        val history = DownloadHistory(file)
+        history.load()
+        val row = history.records.value.firstOrNull { it.id == "old-1" }
+        assertTrue("a row from before the field existed did not load", row != null)
+        assertEquals(null, row?.note)
+    }
 }

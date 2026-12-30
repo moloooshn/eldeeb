@@ -28,6 +28,14 @@ data class DownloadRecord(
     val rawError: String? = null,
     /** The status code when there was one. Null when the failure never got an answer. */
     val httpStatus: Int? = null,
+    /**
+     * What the app had to say about a finished file: "saved as TS, the sound is AC-3".
+     *
+     * This lived only on the row in memory, so it was gone after a restart - the file was
+     * still a .ts he could not play, with nothing left to explain why. It is part of the
+     * record now, and the details of a finished download show it.
+     */
+    val note: String? = null,
 ) {
     enum class Outcome { COMPLETE, FAILED, CANCELED }
 }
@@ -160,6 +168,7 @@ class DownloadHistory(private val file: File) {
                 reason = row.optString("reason").takeIf { it.isNotBlank() },
                 rawError = row.optString("rawError").takeIf { it.isNotBlank() },
                 httpStatus = row.optInt("httpStatus", 0).takeIf { it > 0 },
+                note = row.optString("note").takeIf { it.isNotBlank() },
             )
         }.getOrNull()
     }
@@ -181,6 +190,7 @@ class DownloadHistory(private val file: File) {
                     put("reason", record.reason.orEmpty())
                     put("rawError", record.rawError.orEmpty())
                     put("httpStatus", record.httpStatus ?: 0)
+                    put("note", record.note.orEmpty())
                 },
             )
         }

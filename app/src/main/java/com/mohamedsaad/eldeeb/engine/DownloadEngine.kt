@@ -1381,6 +1381,9 @@ private fun sniffFinished(items: List<DownloadItem>) {
                             outcome = DownloadRecord.Outcome.COMPLETE,
                             endedAt = System.currentTimeMillis(),
                             isTorrent = false,
+                            // A file kept as .ts keeps the reason with it, or the row stops
+                            // being able to explain itself the moment the app restarts.
+                            note = stream.note,
                         ),
                     )
                     _state.value = _state.value.copy(history = history.records.value)

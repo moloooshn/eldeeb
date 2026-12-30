@@ -114,6 +114,15 @@ fun HomeScreen(
                         fontSize = 11.sp,
                         color = DeebMute,
                     )
+                    // A finished file with something to say: "saved as TS, the sound is
+                    // AC-3". Not an error, so not in red.
+                    record.note?.takeIf { it.isNotBlank() }?.let { note ->
+                        Text(
+                            note,
+                            fontSize = 11.sp,
+                            color = DeebWarn,
+                        )
+                    }
                     record.reason?.takeIf { it.isNotBlank() }?.let { reason ->
                         Text(
                             Strings.get(R.string.home_details_reason) + ": " + reason,
