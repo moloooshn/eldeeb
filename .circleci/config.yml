@@ -254,6 +254,14 @@ jobs:
           destination: test-results
           when: always
 
+      # The screenshot harness draws the real screens with the app's own layout, fonts and
+      # colours, so a changed corner radius or a clipped Arabic label can be looked at
+      # instead of argued about. Test-only: nothing here reaches the APK.
+      - store_artifacts:
+          path: app/build/screenshots
+          destination: screenshots
+          when: always
+
       # The remux test leaves the MP4 it produced here. The container has to be judged by
       # something outside this repository: an artifact can be pulled and opened in a player,
       # a green test cannot.
