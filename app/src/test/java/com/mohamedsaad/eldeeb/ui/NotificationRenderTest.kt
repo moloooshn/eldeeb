@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import com.mohamedsaad.eldeeb.R
 import com.mohamedsaad.eldeeb.engine.DownloadItem
 import com.mohamedsaad.eldeeb.engine.EngineState
