@@ -311,8 +311,10 @@ class AdBlock private constructor(
             lines: Sequence<String>,
             conditional: Sequence<Pair<String, Int>> = emptySequence(),
         ): AdBlock {
+            // Sorted by the hash of the host, as unsigned - the order the tables are searched
+            // in. Sorting by the host itself parses a domain as a number and throws.
             val rows = conditional.toList()
-                .sortedBy { it.first.toLong() and 0xFFFFFFFFL }
+                .sortedBy { hash(it.first).toLong() and 0xFFFFFFFFL }
             return AdBlock(
                 domains = parse(lines),
                 exceptions = IntArray(0),

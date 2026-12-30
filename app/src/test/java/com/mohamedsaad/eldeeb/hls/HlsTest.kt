@@ -1,5 +1,7 @@
 package com.mohamedsaad.eldeeb.hls
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
+
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,7 +23,7 @@ import javax.crypto.spec.SecretKeySpec
  * an fMP4 initialisation segment, and a DRM playlist that must be refused instead of saved
  * as a broken file.
  */
-class HlsTest {
+class HlsTest : ArabicStringsTest() {
 
     // ---------- the grammar ----------
 

@@ -450,8 +450,8 @@
     <string name="err_drm">الفيلم ده محمي من صاحبه، ومش بينزل كملف</string>
     <string name="msg_extractor_ready">جاهز · النسخة اللي جوه التطبيق</string>
     <string name="err_extractor_files_missing">في ملفات ناقصة في التطبيق، فمش هينفع ينزّل من الصفحات. نزّل النسخة الكاملة.</string>
-    <string name="err_python_files_missing">في ملفات ناقصة في التطبيق، فمش هينفع ينزّل من الصفحات. نزّل النسخة الكاملة.</string>
-    <string name="err_extractor_file_missing">في ملفات ناقصة في التطبيق، فمش هينفع ينزّل من الصفحات. نزّل النسخة الكاملة.</string>
+    <string name="err_python_files_missing">ملفات بايثون ناقصة في التطبيق، فمش هينفع ينزّل من الصفحات. نزّل النسخة الكاملة.</string>
+    <string name="err_extractor_file_missing">ملف المشغّل (yt-dlp) ناقص في التطبيق، فمش هينفع ينزّل من الصفحات. نزّل النسخة الكاملة.</string>
     <string name="err_facebook_login">الفيديو ده محتاج تسجيل دخول على فيسبوك، فمش هينزل من التطبيق.</string>
     <string name="err_reason_unknown">سبب غير معروف</string>
     <string name="err_no_format">مفيش صيغة متاحة للفيديو ده</string>

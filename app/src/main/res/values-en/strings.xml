@@ -453,8 +453,8 @@ or start from the browser. The download begins right away.</string>
     <string name="err_drm">The owner protects this film, so it does not download as a file</string>
     <string name="msg_extractor_ready">Ready · the copy inside the app</string>
     <string name="err_extractor_files_missing">Files are missing from the app, so it cannot download from pages. Install the full version.</string>
-    <string name="err_python_files_missing">Files are missing from the app, so it cannot download from pages. Install the full version.</string>
-    <string name="err_extractor_file_missing">Files are missing from the app, so it cannot download from pages. Install the full version.</string>
+    <string name="err_python_files_missing">The Python files are missing from the app, so it cannot download from pages. Install the full version.</string>
+    <string name="err_extractor_file_missing">The downloader (yt-dlp) is missing from the app, so it cannot download from pages. Install the full version.</string>
     <string name="err_facebook_login">This video needs a Facebook login, so it will not download from the app.</string>
     <string name="err_reason_unknown">Unknown reason</string>
     <string name="err_no_format">No format is available for this video</string>
