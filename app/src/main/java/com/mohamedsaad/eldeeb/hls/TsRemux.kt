@@ -732,13 +732,6 @@ object TsRemux {
         // Sample offsets are relative to the start of the file: blob byte N lands at dataStart+N.
         val videoSamples = samples.filter { it.track == 1 }
         val audioSamples = samples.filter { it.track == 2 }
-        // An audio track that was selected but produced no sample would leave a silent MP4
-        // where the sound used to be, and the caller deletes the .ts as soon as the result
-        // looks good. Refusing here keeps the original file, which still has the sound in it.
-        if (audioType != 0 && audioSamples.isEmpty()) {
-            blob.delete()
-            throw Unsupported("the sound track came out empty")
-        }
 
         val moov = moov(
             video, audio, videoSamples, audioSamples, videoDuration, audioDuration, movieSeconds, dataStart,

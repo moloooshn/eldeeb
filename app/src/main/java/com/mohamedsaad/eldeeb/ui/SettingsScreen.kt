@@ -321,7 +321,7 @@ private fun SettingsRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        DeebIcon(Glyph.Chevron, Color(0xFF4E657C), size = 15.dp)
+        DeebIcon(Glyph.Chevron, DeebMuted, size = 15.dp)
     }
 }
 
