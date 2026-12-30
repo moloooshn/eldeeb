@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Mo's final artwork. The foreground carries it as a bitmap whose edge dissolves into the
-  background, so no launcher mask can cut a hard line through it; the wolf's ears and the arrow
-  sit well inside the 66dp safe circle of the 108dp canvas (checked on circle, squircle and
-  rounded-square masks). The monochrome layer is the arrow alone: a traced wolf head turned to
-  mush at 48dp, so the shape that still reads when the system tints it is the arrow.
+  Mo's artwork, the fire fox curled round the download arrow. It sits at 0.60 of the
+  108dp canvas, which is 64.8dp of art inside the 66dp safe circle: the fire ring fits with
+  a hair to spare, so no mask - circle, squircle or rounded square - can cut the fox, the
+  swirl or the arrow. Background is pure black, as it is on his home screen. The monochrome
+  layer is the arrow alone: it is the one shape that still reads when the system tints it.
 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />

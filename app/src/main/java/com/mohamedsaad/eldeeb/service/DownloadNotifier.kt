@@ -140,7 +140,7 @@ object DownloadNotifier {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             // One static icon: his own wolf, the same drawing as the launcher and the header.
             // The progress lives in the notification's text and bar, not in the icon.
-            .setSmallIcon(R.drawable.ic_stat_wolf)
+            .setSmallIcon(R.drawable.ic_stat_fox_head)
             .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
             .setContentTitle(Bidi.auto(title))
             .setContentText(statusLine)
@@ -262,7 +262,7 @@ object DownloadNotifier {
     fun buildPlain(context: Context, state: EngineState): Notification {
         val shown = state.items.firstOrNull { it.isRunning }
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_wolf)
+            .setSmallIcon(R.drawable.ic_stat_fox_head)
             .setContentTitle(shown?.name ?: context.getString(R.string.notif_starting))
             .setContentText(context.getString(R.string.notif_starting))
             .setOngoing(true)

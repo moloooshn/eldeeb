@@ -118,12 +118,12 @@ class LogoSheetTest {
         y = rowTop + side + 74f
 
         // 5. Notification icon: the vector at 24dp, at 1x, 2x and 4x, on the bar's black.
-        c.drawText("5. status bar icon  (drawable-*/ic_stat_wolf.png, 24dp)", 60f, y, big)
+        c.drawText("5. status bar icon  (drawable-*/ic_stat_fox_head.png, 24dp)", 60f, y, big)
         y += 26f
         rowTop = y
         x = 60f
         tallest = 0
-        val stat = bmp("src/main/res/drawable-xxxhdpi/ic_stat_wolf.png")
+        val stat = bmp("src/main/res/drawable-xxxhdpi/ic_stat_fox_head.png")
         listOf(24, 48, 96).forEach { px ->
             c.drawRect(RectF(x - 10f, rowTop - 10f, x + px + 10f, rowTop + px + 10f),
                 Paint().apply { color = Color.BLACK })

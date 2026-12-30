@@ -142,7 +142,7 @@ class NotificationRenderTest {
         val timePaint = Paint(headerPaint).apply { textAlign = Paint.Align.LEFT; textSize = dp(12) }
         val headerTop = inset / 2 + dp(16)
 
-        val smallIcon = BitmapFactory.decodeResource(context.resources, R.drawable.ic_stat_wolf)
+        val smallIcon = BitmapFactory.decodeResource(context.resources, R.drawable.ic_stat_fox_head)
         if (smallIcon != null) {
             val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             // The status-bar icon is white; on a light card the phone tints it dark.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sampled from the navy inside Mo's artwork (median of its dark-blue background pixels). -->
-    <color name="ic_launcher_background">#190203</color>
+    <!-- Pure black: the artwork's own corner pixel, and what he sees on his home screen. -->
+    <color name="ic_launcher_background">#000000</color>
     <color name="brand_teal">#22D3A6</color>
 </resources>
