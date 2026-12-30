@@ -137,7 +137,7 @@ fun PillChip(
                 color = when {
                     selected -> accent.copy(alpha = 0.65f)
                     tintAlways -> accent.copy(alpha = 0.40f)
-                    else -> Color(0xFF22303C)
+                    else -> DeebLine
                 },
                 shape = RoundedCornerShape(12.dp),
             )
@@ -164,10 +164,10 @@ fun PillChip(
                             when {
                                 selected -> accent.copy(alpha = 0.18f)
                                 tintAlways -> accent.copy(alpha = 0.12f)
-                                else -> Color(0xFF1B2E46)
+                                else -> DeebTrack
                             },
                         )
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
                 ) {
                     Text(
                         text = count.toString(),
@@ -262,7 +262,7 @@ fun GroupLabel(text: String) {
         text = text,
         fontSize = 12.sp,
         color = DeebMuted,
-        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 16.dp, bottom = 8.dp),
     )
 }
 

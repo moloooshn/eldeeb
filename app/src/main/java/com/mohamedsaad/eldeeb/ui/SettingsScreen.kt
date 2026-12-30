@@ -268,7 +268,7 @@ private fun SettingsGroup(caption: String, content: @Composable ColumnScope.() -
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.2.sp,
         color = DeebMute,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 11.dp, bottom = 5.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
     )
     GroupCard(
         modifier = Modifier.padding(horizontal = 16.dp),
@@ -291,7 +291,7 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -304,7 +304,7 @@ private fun SettingsRow(
         ) {
             DeebIcon(glyph, accent, size = 18.dp)
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -330,7 +330,7 @@ private fun RowDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 13.dp, end = 53.dp)
+            .padding(start = 12.dp, end = 53.dp)
             .height(1.dp)
             .background(DeebLine),
     )
@@ -341,7 +341,7 @@ private fun VipCard(onOpenVip: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 11.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -349,7 +349,7 @@ private fun VipCard(onOpenVip: () -> Unit) {
                 ),
             )
             .clickable(onClick = onOpenVip)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -361,7 +361,7 @@ private fun VipCard(onOpenVip: () -> Unit) {
         ) {
             DeebIcon(Glyph.Crown, DeebAccent, size = 17.dp)
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.set_vip_title),
@@ -373,7 +373,7 @@ private fun VipCard(onOpenVip: () -> Unit) {
             Text(
                 text = stringResource(R.string.set_vip_sub),
                 fontSize = 11.sp,
-                color = Color(0xFF8FB9B0),
+                color = DeebMuted,
             )
         }
         Text(
@@ -404,7 +404,7 @@ private fun SubPage(title: String, onBack: () -> Unit, content: @Composable Colu
         ) {
             DeebIcon(Glyph.Chevron, MaterialTheme.colorScheme.onSurface, size = 18.dp)
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = title,
             fontSize = 21.sp,
@@ -733,7 +733,7 @@ private fun BrowserPage(settings: SpeedSettings, onChange: (SpeedSettings) -> Un
             settings.adBlockAllowedHosts.forEachIndexed { index, host ->
                 if (index > 0) RowDivider()
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 13.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -793,7 +793,7 @@ private fun AboutEnginePage(
     var confirmUpdate by remember { mutableStateOf(false) }
 
     SettingsGroup(stringResource(R.string.set_group_engine)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = when {
@@ -817,7 +817,7 @@ private fun AboutEnginePage(
     }
 
     SettingsGroup("yt-dlp") {
-        Row(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("yt-dlp", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(2.dp))
@@ -859,7 +859,7 @@ private fun AboutEnginePage(
 private fun AboutPage() {
     val context = LocalContext.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         WolfLogo(size = 44.dp)
@@ -880,7 +880,7 @@ private fun AboutPage() {
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { shareEngineLogForSupport(context) }
-                .padding(horizontal = 13.dp, vertical = 13.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -950,7 +950,7 @@ private fun GroupHint(text: String) {
         fontSize = 10.5.sp,
         lineHeight = 18.sp,
         color = DeebMute,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 7.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
     )
 }
 
@@ -959,10 +959,10 @@ private fun NoteCard(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(DeebInset)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Text(text = text, fontSize = 11.sp, lineHeight = 20.sp, color = DeebMuted)
     }
@@ -994,7 +994,7 @@ private fun StepperRow(
     valueLabel: String? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1061,7 +1061,7 @@ private fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1076,8 +1076,8 @@ private fun SwitchRow(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = DeebAccent,
                 checkedTrackColor = DeebAccent.copy(alpha = 0.30f),
-                uncheckedThumbColor = Color(0xFF7E93A6),
-                uncheckedTrackColor = Color(0xFF22303E),
+                uncheckedThumbColor = DeebMuted,
+                uncheckedTrackColor = DeebTrack,
                 uncheckedBorderColor = Color.Transparent,
             ),
         )
@@ -1091,7 +1091,7 @@ private fun Choice(title: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) DeebAccent.copy(alpha = 0.12f) else DeebInset)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Text(
             text = title,

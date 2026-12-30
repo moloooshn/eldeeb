@@ -514,4 +514,6 @@ or start from the browser. The download begins right away.</string>
     <string name="media_ig_cover">The post image (cover)</string>
     <string name="media_ig_note">Instagram gives one image without a login — usually the first photo of a post, or the poster of a reel. The rest of a carousel and the video are only served to a signed-in account.</string>
     <string name="media_ig_post">Instagram post</string>
+    <string name="msg_remux_hevc">This video is HEVC (H.265), which the app cannot convert to MP4 yet. Saved as TS; it may play in VLC.</string>
+    <string name="msg_remux_ac3">The audio is AC-3 (Dolby), which the app cannot put in MP4 yet. Saved as TS so the sound is not lost; it may play in VLC.</string>
 </resources>

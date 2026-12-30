@@ -39,7 +39,7 @@ object TsRemux {
     )
 
     /** A stream this muxer will not pretend to handle. The message is shown to the person. */
-    class Unsupported(val reason: String) : Exception(reason)
+    class Unsupported(val reason: String, val codec: String? = null) : Exception(reason)
 
     private const val TS_PACKET = 188
     private const val PID_PAT = 0
@@ -72,6 +72,8 @@ object TsRemux {
         var pmtPid = -1
         var videoPid = -1
         var audioPid = -1
+        var sawHevc = false
+        var sawAc3 = false
         var videoType = 0
         var audioType = 0
         var patSeen = false
@@ -140,6 +142,8 @@ object TsRemux {
                             if (tableId == 0x02) {
                                 val streams = pmtStreams(section)
                                 streams.forEach { (type, streamPid) ->
+                                    if (type == 0x24) sawHevc = true
+                                    if (type == 0x81 || type == 0x87) sawAc3 = true
                                     when (type) {
                                         STREAM_H264 -> if (videoPid < 0) { videoPid = streamPid; videoType = type }
                                         STREAM_AAC -> if (audioPid < 0) { audioPid = streamPid; audioType = type }
@@ -164,6 +168,17 @@ object TsRemux {
             }
         }
 
+        // Checked first: writing an MP4 without the picture or the sound, and deleting the .ts,
+        // would lose half of the file.
+        val missing = when {
+            sawHevc && videoType == 0 -> "HEVC"
+            sawAc3 && audioType == 0 -> "AC-3"
+            else -> null
+        }
+        if (missing != null) {
+            blob.delete()
+            throw Unsupported("$missing is not supported", missing)
+        }
         if (videoType == 0 && audioType == 0) {
             blob.delete()
             throw Unsupported("the stream carries no H.264 video and no AAC audio")
@@ -202,6 +217,13 @@ object TsRemux {
 
         val videoSamples = samples.filter { it.track == 1 }
         val audioSamples = samples.filter { it.track == 2 }
+        // An audio track that was selected but produced no sample would leave a silent MP4
+        // where the sound used to be, and the caller deletes the .ts as soon as the result
+        // looks good. Refusing here keeps the original file, which still has the sound in it.
+        if (audioType != 0 && audioSamples.isEmpty()) {
+            blob.delete()
+            throw Unsupported("the sound track came out empty")
+        }
         val videoTrack = video.apply { timescale = VIDEO_TIMESCALE }
         if (video.sampleRate == 0) video.sampleRate = VIDEO_TIMESCALE
         val audioTrack = audio.apply { timescale = if (audio.sampleRate > 0) audio.sampleRate else 48_000 }
@@ -710,6 +732,13 @@ object TsRemux {
         // Sample offsets are relative to the start of the file: blob byte N lands at dataStart+N.
         val videoSamples = samples.filter { it.track == 1 }
         val audioSamples = samples.filter { it.track == 2 }
+        // An audio track that was selected but produced no sample would leave a silent MP4
+        // where the sound used to be, and the caller deletes the .ts as soon as the result
+        // looks good. Refusing here keeps the original file, which still has the sound in it.
+        if (audioType != 0 && audioSamples.isEmpty()) {
+            blob.delete()
+            throw Unsupported("the sound track came out empty")
+        }
 
         val moov = moov(
             video, audio, videoSamples, audioSamples, videoDuration, audioDuration, movieSeconds, dataStart,

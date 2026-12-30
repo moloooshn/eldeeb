@@ -40,7 +40,7 @@ fun ConfirmDownloadSheet(
         onDismissRequest = onCancel,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
                 text = Strings.get(R.string.sheet_confirm_title),
                 fontSize = 18.sp,
@@ -60,7 +60,7 @@ fun ConfirmDownloadSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
             InfoRow(Strings.get(R.string.sheet_size), if (sizeBytes > 0L) formatBytes(sizeBytes) else Strings.get(R.string.sheet_unknown))
             InfoRow(Strings.get(R.string.sheet_place), folder)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -76,7 +76,7 @@ fun ConfirmDownloadSheet(
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(
             text = label,
             fontSize = 13.sp,

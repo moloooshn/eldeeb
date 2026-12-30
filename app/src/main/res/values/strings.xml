@@ -511,4 +511,6 @@
     <string name="media_ig_cover">صورة المنشور (غلاف)</string>
     <string name="media_ig_note">إنستجرام بيدي صورة واحدة بس من غير تسجيل دخول — غالباً أول صورة في المنشور، أو غلاف الريل. باقي صور المنشور أو الفيديو مش بيتاحوا غير لحساب مسجّل.</string>
     <string name="media_ig_post">منشور إنستجرام</string>
+    <string name="msg_remux_hevc">الفيديو ده متشفّر بـHEVC (H.265) والتطبيق لسه مش بيحوّله لـMP4. اتحفظ بصيغة TS، وممكن يتشغّل في VLC.</string>
+    <string name="msg_remux_ac3">الصوت هنا AC-3 (دولبي) والتطبيق لسه مش بيحطه في MP4. اتحفظ بصيغة TS عشان الصوت ميضيعش، وممكن يتشغّل في VLC.</string>
 </resources>

@@ -228,7 +228,7 @@ fun BrowserErrorState(
             )
         }
         Row(
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(onClick = onRetry) {
@@ -716,7 +716,7 @@ fun BrowserScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
+                                .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -795,7 +795,7 @@ fun BrowserScreen(
                 text = Strings.get(R.string.browser_empty_hint),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 14.dp, start = 18.dp, end = 18.dp),
+                modifier = Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
             )
         }
 
@@ -1435,15 +1435,6 @@ private fun looksLikeUrl(text: String): Boolean {
 }
 
 /** Where the words go when they are not a link. */
-/**
- * A request header by name, whatever case the WebView used.
- *
- * WebResourceRequest's header map is not guaranteed to keep one case, and a `Sec-Fetch-Dest`
- * that reads as missing turns every script into an unknown request.
- */
-private fun Map<String, String>.anyHeader(name: String): String? =
-    entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
-
 private fun searchUrl(engine: String, query: String): String {
     val q = Uri.encode(query)
     return when (engine) {
@@ -1559,3 +1550,12 @@ internal fun Thumb(url: String?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * A request header by name, whatever case the WebView used.
+ *
+ * WebResourceRequest's header map is not guaranteed to keep one case, and a `Sec-Fetch-Dest`
+ * that reads as missing turns every script into an unknown request.
+ */
+private fun Map<String, String>.anyHeader(name: String): String? =
+    entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value

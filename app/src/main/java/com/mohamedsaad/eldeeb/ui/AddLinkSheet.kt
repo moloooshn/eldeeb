@@ -51,7 +51,7 @@ fun AddLinkSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
                 text = Strings.get(R.string.sheet_new_download),
                 fontSize = 20.sp,
@@ -64,7 +64,7 @@ fun AddLinkSheet(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = link,
                 onValueChange = onLinkChange,
@@ -85,7 +85,7 @@ fun AddLinkSheet(
                 isError = error != null,
                 supportingText = { if (error != null) Text(error, fontSize = 12.sp) },
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Button(
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth().height(52.dp),

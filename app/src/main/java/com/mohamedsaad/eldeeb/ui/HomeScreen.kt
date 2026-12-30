@@ -410,7 +410,7 @@ private fun FilterRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Filter.entries.forEach { f ->
             PillChip(
@@ -433,12 +433,12 @@ private fun Header(state: EngineState, onSettings: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WolfLogo(size = 30.dp)
-                Spacer(Modifier.width(9.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = Strings.get(R.string.app_name),
                     fontSize = 20.sp,
@@ -482,7 +482,7 @@ private fun Header(state: EngineState, onSettings: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             GroupCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StatColumn(
@@ -577,7 +577,7 @@ private fun DownloadCard(
             onLongClick = onLongPress,
         ),
     ) {
-        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 if (selecting) {
                     Checkbox(checked = selected, onCheckedChange = { onToggle() })
@@ -640,7 +640,7 @@ private fun DownloadCard(
                 }
             }
 
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (failed) {
                     DeebIcon(Glyph.Alert, DeebDanger, size = 15.dp)
@@ -730,7 +730,7 @@ private fun Badge(text: String, tint: Color) {
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(tint.copy(alpha = 0.12f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(text = text, fontSize = 10.5.sp, color = tint, fontWeight = FontWeight.Medium)
     }
@@ -767,7 +767,7 @@ private fun SmallAction(
                 else Modifier.background(Color.Transparent),
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
@@ -782,7 +782,7 @@ private fun SmallAction(
 @Composable
 private fun HistoryHeader(count: Int, onClearAll: () -> Unit = {}) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -791,7 +791,7 @@ private fun HistoryHeader(count: Int, onClearAll: () -> Unit = {}) {
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(Modifier.width(7.dp))
+        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
@@ -820,7 +820,7 @@ private fun DayHeader(day: String) {
         fontSize = 11.sp,
         letterSpacing = 0.4.sp,
         color = DeebMuted,
-        modifier = Modifier.padding(top = 9.dp, bottom = 0.dp),
+        modifier = Modifier.padding(top = 8.dp, bottom = 0.dp),
     )
 }
 
@@ -839,14 +839,14 @@ private fun HistoryRow(
         DownloadRecord.Outcome.CANCELED -> DeebMute to Strings.get(R.string.home_cancelled)
     }
     GroupCard(color = DeebSurface.copy(alpha = 0.55f)) {
-        Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DeebIcon(
                     if (record.isTorrent) Glyph.Link else Glyph.Download,
                     tint,
                     size = 16.dp,
                 )
-                Spacer(Modifier.width(9.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = Bidi.auto(record.name),
                     fontSize = 13.sp,
@@ -871,7 +871,7 @@ private fun HistoryRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (record.outcome == DownloadRecord.Outcome.COMPLETE) {
                     SmallAction(Strings.get(R.string.home_open), onOpen)
@@ -905,7 +905,7 @@ private fun SmallAction(label: String, onClick: () -> Unit, danger: Boolean = fa
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -982,7 +982,7 @@ private fun EmptyState(
             QuickTile(Glyph.Archive, Strings.get(R.string.home_torrent_file), onPickTorrent, Modifier.weight(1f))
             QuickTile(Glyph.Globe, Strings.get(R.string.home_from_browser), onAddClick, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         CtaButton(text = Strings.get(R.string.home_new_download), onClick = onAddClick)
     }
 }
@@ -999,7 +999,7 @@ private fun QuickTile(glyph: Glyph, label: String, onClick: () -> Unit, modifier
         verticalArrangement = Arrangement.Center,
     ) {
         DeebIcon(glyph, DeebMuted, size = 20.dp)
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         Text(text = label, fontSize = 11.sp, color = DeebMuted)
     }
 }
@@ -1007,11 +1007,11 @@ private fun QuickTile(glyph: Glyph, label: String, onClick: () -> Unit, modifier
 @Composable
 internal fun ErrorCard(message: String) {
     GroupCard(
-        color = Color(0xFF16100F),
+        color = DeebDangerSurface,
         borderColor = DeebDanger.copy(alpha = 0.45f),
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             DeebIcon(Glyph.Alert, DeebDanger, size = 18.dp)
             Spacer(Modifier.width(10.dp))
             Text(text = Bidi.auto(message), fontSize = 12.sp, color = DeebDanger)
@@ -1022,7 +1022,7 @@ internal fun ErrorCard(message: String) {
 @Composable
 internal fun InfoCard(message: String) {
     GroupCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             DeebIcon(Glyph.Wifi, DeebWarn, size = 18.dp)
             Spacer(Modifier.width(10.dp))
             Text(text = Bidi.auto(message), fontSize = 12.sp, color = DeebWarn)
@@ -1040,7 +1040,7 @@ private fun SelectionBar(
 ) {
     GroupCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = Strings.get(R.string.home_selected, Bidi.ltr(count)), fontSize = 13.sp, color = DeebText)

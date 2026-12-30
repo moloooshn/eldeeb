@@ -612,7 +612,7 @@ internal fun NoticeBar(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -756,7 +756,7 @@ internal fun TabGrid(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background.copy(alpha = 0.97f)),
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = Strings.get(R.string.root_tabs),

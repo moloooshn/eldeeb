@@ -133,7 +133,7 @@ internal fun PageMediaContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
             text = Strings.get(R.string.browser_media_title),
@@ -167,7 +167,7 @@ internal fun PageMediaContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             MediaFamily.entries.forEach { kind ->
                 PillChip(

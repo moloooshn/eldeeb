@@ -1261,13 +1261,20 @@ private fun sniffFinished(items: List<DownloadItem>) {
     private fun rewrap(downloaded: File, stream: HlsDownload): File {
         if (!downloaded.name.endsWith(".ts", ignoreCase = true)) return downloaded
         val target = File(downloaded.parentFile, downloaded.name.substringBeforeLast('.') + ".mp4")
-        val result = runCatching { TsRemux.remux(downloaded, target) }.getOrNull()
+        val attempt = runCatching { TsRemux.remux(downloaded, target) }
+        val result = attempt.getOrNull()
         if (result != null && result.videoSamples > 0) {
             downloaded.delete()
             return target
         }
         target.delete()
-        stream.note = Strings.get(R.string.msg_remux_kept_ts)
+        stream.note = Strings.get(
+            when ((attempt.exceptionOrNull() as? TsRemux.Unsupported)?.codec) {
+                "HEVC" -> R.string.msg_remux_hevc
+                "AC-3" -> R.string.msg_remux_ac3
+                else -> R.string.msg_remux_kept_ts
+            },
+        )
         return downloaded
     }
 

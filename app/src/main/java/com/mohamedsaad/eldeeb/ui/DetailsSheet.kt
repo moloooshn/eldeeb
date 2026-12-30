@@ -84,7 +84,7 @@ fun DownloadDetailsContent(
     onDeleteFile: (() -> Unit)? = null,
 ) {
     var armed by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
                 text = Bidi.auto(item.name),
                 fontSize = 17.sp,
@@ -137,7 +137,7 @@ fun DownloadDetailsContent(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
 
             DetailRow(Strings.get(R.string.det_place), item.dir)
@@ -216,7 +216,7 @@ fun DownloadDetailsContent(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
 
             if (item.status == DownloadItem.Status.COMPLETE && publishedUri != null) {
                 Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().height(50.dp)) {
@@ -253,7 +253,7 @@ fun DownloadDetailsContent(
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                 ) { Text(Strings.get(R.string.det_export_log), fontSize = 13.sp) }
             }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 

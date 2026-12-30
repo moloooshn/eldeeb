@@ -181,7 +181,7 @@ fun ShareOverlay(url: String, onClose: () -> Unit, onAllowNotifications: () -> U
 /** The wait, on the sheet itself: it is the only place this flow has to show anything. */
 @Composable
 internal fun ConvertingBlock(percent: Int, onCancel: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(
             text = Strings.get(R.string.so_mp3_converting, Bidi.ltr(percent)),
             fontSize = 16.sp,
@@ -211,7 +211,7 @@ internal fun ConvertingBlock(percent: Int, onCancel: () -> Unit) {
  */
 @Composable
 internal fun StartingBlock(done: Int, total: Int) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(
             text = if (total > 1) {
                 Strings.get(R.string.so_images_progress, Bidi.ltr(done), Bidi.ltr(total))
@@ -252,7 +252,7 @@ internal fun NotificationsOff(onAllow: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -267,7 +267,7 @@ internal fun NotificationsOff(onAllow: () -> Unit) {
 
 @Composable
 internal fun ResolvingBlock(url: String, spinner: Boolean = true) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // An indeterminate spinner never lets the renderer go idle, so the screenshot test
             // asks for the layout without it; on a phone it is always there.
@@ -289,7 +289,7 @@ internal fun ResolvingBlock(url: String, spinner: Boolean = true) {
             overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -301,7 +301,7 @@ internal fun FailedBlock(
     initialDetailOpen: Boolean = false,
 ) {
     var showDetail by remember { mutableStateOf(initialDetailOpen) }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(
             text = Strings.get(R.string.so_failed_title),
             fontSize = 17.sp,
