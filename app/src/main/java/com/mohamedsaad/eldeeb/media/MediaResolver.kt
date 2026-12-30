@@ -60,26 +60,11 @@ class MediaResolver(private val context: Context) {
     }
 
     fun resolve(url: String): Result<MediaResult> {
-        // A share link (fb.watch, /share/) is a redirect, not a page: the extractor answers
-        // "no video" for it. The real address is one hop away.
-        //
-        // Guarded, because a broken redirect used to throw out of here and out of resolve()
-        // entirely, and the caller's coroutine took the app down with it.
-        val target = runCatching { Facebook.unwrapShareLink(url) }.getOrNull()
-        var unwrappedError: Throwable? = null
-        if (target != null && target != url) {
-            val unwrapped = resolve(target)
-            if (unwrapped.isSuccess) return unwrapped
-            // Kept: the page the link actually points at is the one that knows why it failed
-            // (a login wall, a dead video). The short link only ever says "unsupported URL".
-            unwrappedError = unwrapped.exceptionOrNull()
-        }
-        // Instagram hands a plain client one real picture and nothing else (see Instagram.kt),
-        // so it is read from its own page before the extractor is asked for a video it cannot
-        // produce from a post.
-        if (Instagram.isInstagram(url)) {
-            val insta = attempt(url, "instagram") { resolveInstagram(url) }
-            if (insta.isSuccess) return insta
+        // Facebook and Instagram first, and without a single request: both need a signed-in
+        // browser, and the app does not sign in anywhere. Saying that in one sentence beats
+        // fetching a page that cannot contain the file and then blaming the link.
+        VideoSites.accountMessage(url)?.let { message ->
+            return Result.failure(IllegalStateException(message))
         }
         val tikTok = TikTok.isTikTok(url)
         val first = attempt(url, if (tikTok) "page" else "extractor") {
@@ -104,21 +89,7 @@ class MediaResolver(private val context: Context) {
         }
         if (fallback != null && fallback.isSuccess) return fallback
 
-        // Facebook answers a login wall with "no video formats", which reads like a broken
-        // link. Say what actually happened. The unwrapped page's error is read first: on a
-        // share link the original URL always fails with "Unsupported URL", which would label
-        // every share-link failure a login wall.
-        val raw = (unwrappedError?.message ?: firstError?.message).orEmpty()
-        if (Facebook.isFacebook(url) &&
-            (raw.contains("No video formats", ignoreCase = true) ||
-                raw.contains("login", ignoreCase = true) ||
-                raw.contains("Unsupported URL", ignoreCase = true))
-        ) {
-            return Result.failure(IllegalStateException(Facebook.LOGIN_WALL))
-        }
-
         val attempts = listOfNotNull(
-            unwrappedError?.let { "share-link" to it },
             "first" to firstError,
             retry?.let { "retry" to it.exceptionOrNull() },
             fallback?.let { "fallback" to it.exceptionOrNull() },
@@ -227,38 +198,6 @@ class MediaResolver(private val context: Context) {
             durationSeconds = 0,
             choices = choices,
             note = Strings.get(R.string.media_photo_post_note, photo.images.size),
-        )
-    }
-
-    /**
-     * An Instagram post or reel: the one picture the public page carries, and the caption.
-     *
-     * The sheet says what it is in the row's own label and in the note under it, because a post
-     * with six photos will produce one of them and the person has to know that before tapping.
-     */
-    private fun resolveInstagram(url: String): MediaResult {
-        val post = Instagram.fetch(url) ?: error(ResolveError.NOT_A_MEDIA)
-        val headers = LinkedHashMap<String, String>()
-        headers["Referer"] = "https://www.instagram.com/"
-        headers["User-Agent"] = Instagram.CRAWLER_UA
-        val choices = listOf(
-            MediaChoice(
-                kind = MediaChoice.Kind.IMAGE,
-                formatId = "ig-cover",
-                ext = "jpg",
-                label = Strings.get(R.string.media_ig_cover),
-                sizeBytes = -1L,
-                url = post.imageUrl,
-                headers = headers,
-                enabled = true,
-                reason = null,
-            ),
-        )
-        return MediaResult(
-            title = post.title ?: Strings.get(R.string.media_ig_post),
-            durationSeconds = 0,
-            choices = choices,
-            note = Strings.get(R.string.media_ig_note),
         )
     }
 

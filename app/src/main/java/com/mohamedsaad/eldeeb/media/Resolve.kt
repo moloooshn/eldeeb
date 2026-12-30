@@ -31,8 +31,9 @@ object VideoSites {
         "instagram.com",
         "www.instagram.com",
         "instagr.am",
-        // Facebook: a shared video is a page, not a file. Left out of this list, a link he
-        // shares went to the queue and came back as an HTML page named "watch".
+        // Facebook: not extracted any more, but still listed so a shared link is recognised
+        // and told it needs an account, instead of being queued and saved as an HTML page
+        // named "watch".
         "facebook.com",
         "www.facebook.com",
         "m.facebook.com",
@@ -49,9 +50,43 @@ object VideoSites {
     fun needsExtractorUpdate(url: String): Boolean {
         if (url.isBlank()) return false
         val host = runCatching { URI(url).host }.getOrNull().orEmpty().lowercase()
-        return host.endsWith("tiktok.com") || host.endsWith("instagram.com") ||
-            host == "instagr.am"
+        // Instagram used to be here. It is not extracted at all now, so there is nothing an
+        // updated extractor could do for it.
+        return host.endsWith("tiktok.com")
     }
+
+    /**
+     * The two sites that only serve their media to a signed-in browser.
+     *
+     * Facebook answers anything that is not a real browser with the same JavaScript shell: four
+     * real video ids, no `og:video`, no `playable_url`, nothing to extract. Instagram gives a
+     * plain client one picture and a login wall behind it. That is their choice, not a bug of
+     * ours, so these links are recognised and told the truth instead of being fetched, guessed
+     * at, or worked around with somebody's account.
+     */
+    fun needsAccount(url: String): Boolean {
+        val host = hostOf(url) ?: return false
+        return host == "facebook.com" || host.endsWith(".facebook.com") ||
+            host == "fb.watch" || host.endsWith(".fb.watch") ||
+            host == "fb.me" || host.endsWith(".fb.me") ||
+            host == "instagram.com" || host.endsWith(".instagram.com") ||
+            host == "instagr.am" || host.endsWith(".instagr.am")
+    }
+
+    /** The sentence for a link that needs an account, or null for anything else. */
+    fun accountMessage(url: String): String? {
+        if (!needsAccount(url)) return null
+        val host = hostOf(url).orEmpty()
+        return if (host.contains("facebook") || host == "fb.watch" || host == "fb.me") {
+            Strings.get(R.string.err_facebook_needs_account)
+        } else {
+            Strings.get(R.string.err_instagram_needs_account)
+        }
+    }
+
+    private fun hostOf(url: String): String? =
+        if (url.isBlank()) null
+        else runCatching { URI(url).host }.getOrNull().orEmpty().lowercase().ifBlank { null }
 
     fun isVideoPage(url: String): Boolean {
         if (url.isBlank()) return false
@@ -112,9 +147,6 @@ object ResolveError {
 
     fun message(error: Throwable?): String {
         val text = (error?.message ?: error?.toString() ?: "").lowercase()
-        // The Facebook login wall is already written as a sentence for the person; it used to
-        // fall through to "مش عارف أنزّل من الصفحة دي" because nothing here recognised it.
-        if (text.contains(Strings.get(R.string.msg_facebook_login))) return Facebook.LOGIN_WALL
         return when {
             text.contains("not a bot") ||
                 text.contains("sign in to confirm") ||

@@ -479,7 +479,8 @@
     <string name="err_page_changed">الموقع غيّر صفحته والمستخرج مش قادر يقراها.</string>
     <string name="err_tiktok_photos">اللينك ده منشور صور في تيك توك مش فيديو، والصور لسه مش بتنزل من التطبيق.</string>
     <string name="err_no_extractor">النسخة دي من غير مستخرج الفيديو، فمش هينفع تنزّل من صفحات المواقع.</string>
-    <string name="msg_facebook_login">تسجيل دخول على فيسبوك</string>
+    <string name="err_facebook_needs_account">فيسبوك محتاج تسجيل دخول، والتطبيق مش بيسجّل دخول في أي حساب.</string>
+    <string name="err_instagram_needs_account">إنستجرام محتاج تسجيل دخول، والتطبيق مش بيسجّل دخول في أي حساب.</string>
     <string name="err_no_audio_file">مش قادر أطلع ملف صوت</string>
     <string name="msg_expired">انتهت صلاحيته</string>
     <string name="err_stream_file">اللينك ده بث مش ملف عادي، ومش بينزل كملف.</string>
@@ -508,9 +509,6 @@
     <string name="media_family_audio">صوت</string>
     <string name="media_family_image">صور</string>
     <string name="media_family_empty">مفيش حاجة من النوع ده في الصفحة</string>
-    <string name="media_ig_cover">صورة المنشور (غلاف)</string>
-    <string name="media_ig_note">إنستجرام بيدي صورة واحدة بس من غير تسجيل دخول — غالباً أول صورة في المنشور، أو غلاف الريل. باقي صور المنشور أو الفيديو مش بيتاحوا غير لحساب مسجّل.</string>
-    <string name="media_ig_post">منشور إنستجرام</string>
     <string name="msg_remux_hevc">HEVC (H.265): اتحفظ TS، لسه مش بيتحوّل MP4. بيتشغّل في VLC.</string>
     <string name="msg_remux_ac3">الصوت AC-3: اتحفظ TS عشان الصوت ميضيعش. بيتشغّل في VLC.</string>
 </resources>

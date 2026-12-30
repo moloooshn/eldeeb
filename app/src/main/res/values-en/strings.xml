@@ -482,7 +482,8 @@ or start from the browser. The download begins right away.</string>
     <string name="err_page_changed">The site changed its page and the extractor cannot read it.</string>
     <string name="err_tiktok_photos">This link is a TikTok photo post, not a video, and photo posts do not download from the app yet.</string>
     <string name="err_no_extractor">This build has no video extractor, so site pages cannot be downloaded.</string>
-    <string name="msg_facebook_login">Facebook login</string>
+    <string name="err_facebook_needs_account">Facebook needs a signed-in account, and the app does not sign in to any account.</string>
+    <string name="err_instagram_needs_account">Instagram needs a signed-in account, and the app does not sign in to any account.</string>
     <string name="err_no_audio_file">Cannot get an audio file</string>
     <string name="msg_expired">Expired</string>
     <string name="err_stream_file">This link is a stream, not an ordinary file, so it does not download as one.</string>
@@ -511,9 +512,6 @@ or start from the browser. The download begins right away.</string>
     <string name="media_family_audio">Audio</string>
     <string name="media_family_image">Images</string>
     <string name="media_family_empty">Nothing of this kind on the page</string>
-    <string name="media_ig_cover">The post image (cover)</string>
-    <string name="media_ig_note">Instagram gives one image without a login — usually the first photo of a post, or the poster of a reel. The rest of a carousel and the video are only served to a signed-in account.</string>
-    <string name="media_ig_post">Instagram post</string>
     <string name="msg_remux_hevc">HEVC (H.265): saved as TS, not MP4 yet. Plays in VLC.</string>
     <string name="msg_remux_ac3">AC-3 sound: saved as TS so the sound is kept. Plays in VLC.</string>
 </resources>
