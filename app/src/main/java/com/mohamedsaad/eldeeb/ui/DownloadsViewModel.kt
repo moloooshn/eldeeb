@@ -28,6 +28,14 @@ class DownloadsViewModel(app: Application) : AndroidViewModel(app) {
     /** The whole request, not just its host: a listed host or an ad-shaped path. */
     fun isBlockedUrl(url: String): Boolean = wolf.adBlock.shouldBlockUrl(url)
 
+    /**
+     * The same question with what the page told us about the request: the page it came from,
+     * and what kind of thing it is. A rule that says `$script` or `$third-party` needs both,
+     * and without them it would either never fire or fire on the wrong request.
+     */
+    fun isBlockedRequest(url: String, pageUrl: String?, type: com.mohamedsaad.eldeeb.net.AdBlock.RequestType): Boolean =
+        wolf.adBlock.shouldBlockUrl(url, pageUrl, type)
+
     fun allowHost(host: String) {
         if (host.isBlank()) return
         wolf.settingsStore.update { current ->

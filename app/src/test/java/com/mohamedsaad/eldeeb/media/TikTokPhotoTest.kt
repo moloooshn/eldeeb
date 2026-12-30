@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -10,7 +11,7 @@ import org.junit.Test
  * A TikTok photo post has to be told apart from a video before the app gives up on it, so the
  * answer is "ده منشور صور" instead of the extractor's "Unsupported URL".
  */
-class TikTokPhotoTest {
+class TikTokPhotoTest : ArabicStringsTest() {
 
     @Test
     fun aPhotoPostIsRecognisedFromItsPage() {

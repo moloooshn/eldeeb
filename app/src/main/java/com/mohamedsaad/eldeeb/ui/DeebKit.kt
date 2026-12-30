@@ -201,7 +201,7 @@ fun StatColumn(value: String, label: String, modifier: Modifier = Modifier, tint
 /** The one big action on the screen. */
 @Composable
 fun CtaButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()

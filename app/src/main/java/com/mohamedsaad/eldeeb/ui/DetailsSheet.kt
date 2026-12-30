@@ -190,7 +190,7 @@ fun DownloadDetailsContent(
                         .fillMaxWidth()
                         .background(
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            RoundedCornerShape(10.dp),
+                            RoundedCornerShape(12.dp),
                         )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 )

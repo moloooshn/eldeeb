@@ -1,5 +1,5 @@
 Filter lists in eldeeb
-Generated 2026-12-29 by tools/gen_blocklist.py
+Generated 2026-12-30 by tools/gen_blocklist.py
 
 The app blocks with these lists. Each one is the work of its authors and is
 used under its own licence; the licence text travels with the app.
@@ -7,37 +7,43 @@ used under its own licence; the licence text travels with the app.
 EasyList
   https://easylist.to/easylist/easylist.txt
   Licence: CC BY-SA 3.0 / GPLv3
-  rules read 86815, host rules used 57663, path rules used 1908, cosmetic rules not used 24998, regex rules not used 19
+  rules read 87047, host rules used 53079, path rules used 1765, cosmetic rules not used 24998, regex rules not used 11
+  conditional host rules honoured 2192, conditional rules refused 2955
   conditional exceptions not used 720
 
 EasyPrivacy
   https://easylist.to/easylist/easyprivacy.txt
   Licence: CC BY-SA 3.0 / GPLv3
-  rules read 57296, host rules used 47906, path rules used 4608, cosmetic rules not used 53, regex rules not used 6
+  rules read 57305, host rules used 43864, path rules used 4525, cosmetic rules not used 53, regex rules not used 0
+  conditional host rules honoured 3959, conditional rules refused 232
   conditional exceptions not used 822
 
 uBlock filters
   https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt
   Licence: GPLv3
-  rules read 5884, host rules used 194, path rules used 391, cosmetic rules not used 4170, regex rules not used 0
+  rules read 5884, host rules used 37, path rules used 238, cosmetic rules not used 4170, regex rules not used 0
+  conditional host rules honoured 68, conditional rules refused 512
   conditional exceptions not used 701
 
 uBlock filters - Privacy
   https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt
   Licence: GPLv3
-  rules read 1815, host rules used 186, path rules used 520, cosmetic rules not used 337, regex rules not used 19
+  rules read 1815, host rules used 94, path rules used 244, cosmetic rules not used 337, regex rules not used 0
+  conditional host rules honoured 16, conditional rules refused 594
   conditional exceptions not used 10
 
 uBlock filters - Cookie Notices
   https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-cookies.txt
   Licence: GPLv3
-  rules read 2421, host rules used 9, path rules used 12, cosmetic rules not used 2358, regex rules not used 0
+  rules read 2421, host rules used 1, path rules used 7, cosmetic rules not used 2358, regex rules not used 0
+  conditional host rules honoured 0, conditional rules refused 16
   conditional exceptions not used 36
 
 uBlock filters - Annoyances
   https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances-others.txt
   Licence: GPLv3
-  rules read 3523, host rules used 33, path rules used 110, cosmetic rules not used 3218, regex rules not used 1
+  rules read 3523, host rules used 1, path rules used 75, cosmetic rules not used 3218, regex rules not used 0
+  conditional host rules honoured 7, conditional rules refused 97
   conditional exceptions not used 98
 
 The hosts from StevenBlack's unified list that shipped before are kept.

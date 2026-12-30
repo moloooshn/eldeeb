@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -54,6 +55,20 @@ class DownloadService : Service() {
     private var watchJob: Job? = null
     private var idleSince: Long? = null
 
+    /** Keeps the CPU awake with the screen off, only while bytes are moving. */
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "eldeeb:download")
+            .apply { setReferenceCounted(false) }
+    }
+
+    private fun holdCpu(busy: Boolean) {
+        runCatching {
+            if (busy) wakeLock.acquire(10 * 60 * 1000L) // renewed on every state change
+            else if (wakeLock.isHeld) wakeLock.release()
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -72,6 +87,9 @@ class DownloadService : Service() {
         if (watchJob == null) {
             watchJob = scope.launch {
                 app.engine.state.collect { state ->
+                    holdCpu(state.items.any {
+                        it.status == DownloadItem.Status.ACTIVE || it.status == DownloadItem.Status.VERIFYING
+                    })
                     getSystemService(NotificationManager::class.java)
                         .notify(DownloadNotifier.NOTIFICATION_ID, buildNotification(state))
                     // While the engine is still booting there is nothing to show yet, and
@@ -106,7 +124,16 @@ class DownloadService : Service() {
     override fun onDestroy() {
         watchJob?.cancel()
         watchJob = null
+        holdCpu(false)
         super.onDestroy()
+    }
+
+    /** Android 15 limits dataSync services; one that does not stop here is killed with a crash. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching { (application as DeebApp).engine.flushActive() }
+        holdCpu(false)
+        runCatching { stopForeground(STOP_FOREGROUND_DETACH) }
+        stopSelf()
     }
 
     private fun startForegroundCompat(notification: Notification) {

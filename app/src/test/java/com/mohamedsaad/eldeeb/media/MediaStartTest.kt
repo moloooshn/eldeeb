@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,7 +15,7 @@ import java.io.File
  * from TikTok saved one picture out of twenty. These tests hold the decision where both callers
  * now take it from.
  */
-class MediaStartTest {
+class MediaStartTest : ArabicStringsTest() {
 
     private fun image(url: String, index: Int) = MediaChoice(
         kind = MediaChoice.Kind.IMAGE,

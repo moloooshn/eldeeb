@@ -2,6 +2,7 @@ package com.mohamedsaad.eldeeb.net
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -114,5 +115,169 @@ class AdBlockTest {
         // A normal site must stay reachable with the list in force.
         assertFalse(real.isBlocked("mycima.cc"))
         assertFalse(real.isBlocked("google.com"))
+    }
+
+    // ---- conditional rules ------------------------------------------------------------------
+    //
+    // A rule that carries `$script` or `$third-party` used to be shipped with the condition
+    // thrown away, which blocked the whole host. These hold the new behaviour: the rule fires
+    // for the request the list named, and for nothing else.
+
+    private fun mask(vararg combos: Pair<AdBlock.RequestType, Boolean>): Int {
+        var value = 0
+        for ((type, third) in combos) {
+            value = value or (1 shl (type.index * 2 + if (third) 1 else 0))
+        }
+        return value
+    }
+
+    private val conditional = AdBlock.of(
+        emptySequence(),
+        sequenceOf(
+            "scriptonly.example" to mask(
+                AdBlock.RequestType.SCRIPT to false,
+                AdBlock.RequestType.SCRIPT to true,
+            ),
+            "thirdparty.example" to mask(
+                AdBlock.RequestType.SCRIPT to true,
+                AdBlock.RequestType.IMAGE to true,
+                AdBlock.RequestType.XHR to true,
+            ),
+        ),
+    )
+
+    @Test
+    fun aScriptRuleFiresForAScriptAndNotForAnImage() {
+        val page = "https://mysite.test/watch"
+        assertTrue(
+            conditional.shouldBlockUrl(
+                "https://scriptonly.example/a.js", page, AdBlock.RequestType.SCRIPT,
+            ),
+        )
+        assertFalse(
+            conditional.shouldBlockUrl(
+                "https://scriptonly.example/a.png", page, AdBlock.RequestType.IMAGE,
+            ),
+        )
+        // A request we could not identify is not a script, so the script rule stays quiet.
+        assertFalse(
+            conditional.shouldBlockUrl(
+                "https://scriptonly.example/a.bin", page, AdBlock.RequestType.OTHER,
+            ),
+        )
+    }
+
+    @Test
+    fun aThirdPartyRuleDoesNotTouchTheSitesOwnRequests() {
+        assertTrue(
+            conditional.shouldBlockUrl(
+                "https://thirdparty.example/t.js", "https://mysite.test/", AdBlock.RequestType.SCRIPT,
+            ),
+        )
+        // The site's own subdomain is the same site: the rule must not fire there.
+        assertFalse(
+            conditional.shouldBlockUrl(
+                "https://thirdparty.example/t.js", "https://www.thirdparty.example/",
+                AdBlock.RequestType.SCRIPT,
+            ),
+        )
+        assertFalse(
+            conditional.shouldBlockUrl(
+                "https://thirdparty.example/t.js", "https://thirdparty.example/",
+                AdBlock.RequestType.SCRIPT,
+            ),
+        )
+    }
+
+    @Test
+    fun withoutAPageUrlAConditionalRuleStaysQuiet() {
+        assertFalse(
+            conditional.shouldBlockUrl(
+                "https://thirdparty.example/t.js", null, AdBlock.RequestType.SCRIPT,
+            ),
+        )
+    }
+
+    @Test
+    fun aConditionalRuleForAParentHostCoversItsSubdomains() {
+        val parent = AdBlock.of(
+            emptySequence(),
+            sequenceOf(
+                "tracker.example" to mask(AdBlock.RequestType.XHR to true),
+            ),
+        )
+        assertTrue(
+            parent.shouldBlockUrl(
+                "https://cdn.deep.tracker.example/collect", "https://mysite.test/",
+                AdBlock.RequestType.XHR,
+            ),
+        )
+        assertFalse(
+            parent.shouldBlockUrl(
+                "https://cdn.deep.tracker.example/collect", "https://mysite.test/",
+                AdBlock.RequestType.IMAGE,
+            ),
+        )
+    }
+
+    @Test
+    fun typeOfReadsWhatTheWebViewAlreadyKnows() {
+        assertEquals(
+            AdBlock.RequestType.DOCUMENT,
+            AdBlock.typeOf(true, null, null, "https://mysite.test/"),
+        )
+        assertEquals(
+            AdBlock.RequestType.SCRIPT,
+            AdBlock.typeOf(false, "script", null, "https://cdn.test/x"),
+        )
+        assertEquals(
+            AdBlock.RequestType.IMAGE,
+            AdBlock.typeOf(false, null, "image/avif", "https://cdn.test/x"),
+        )
+        assertEquals(
+            AdBlock.RequestType.STYLESHEET,
+            AdBlock.typeOf(false, null, null, "https://cdn.test/a.css?v=2"),
+        )
+        assertEquals(
+            AdBlock.RequestType.MEDIA,
+            AdBlock.typeOf(false, null, null, "https://cdn.test/film.mp4"),
+        )
+        assertEquals(
+            AdBlock.RequestType.OTHER,
+            AdBlock.typeOf(false, null, null, "https://cdn.test/a.bin"),
+        )
+    }
+
+    @Test
+    fun isThirdPartyComparesTheSiteNotTheHost() {
+        assertFalse(AdBlock.isThirdParty("cdn.mysite.test", "https://mysite.test/page"))
+        assertFalse(AdBlock.isThirdParty("mysite.test", "https://www.mysite.test/page"))
+        assertTrue(AdBlock.isThirdParty("ads.other.test", "https://mysite.test/page"))
+        // A two-level public suffix is still one site.
+        assertFalse(AdBlock.isThirdParty("cdn.bbc.co.uk", "https://www.bbc.co.uk/news"))
+        assertTrue(AdBlock.isThirdParty("cdn.itv.co.uk", "https://www.bbc.co.uk/news"))
+        assertFalse(AdBlock.isThirdParty("cdn.example.com.eg", "https://example.com.eg/"))
+        // No page to compare against: never third-party, so no rule can fire on a guess.
+        assertFalse(AdBlock.isThirdParty("ads.other.test", null))
+    }
+
+    @Test
+    fun theShippedConditionalTableIsOrderedAndNotEmpty() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val bytes = context.assets.open(AdBlock.COND_ASSET).readBytes()
+        val (hashes, masks) = AdBlock.decodeConditional(bytes)
+        assertTrue("conditional rules shipped: " + hashes.size, hashes.size > 3_000)
+        assertEquals(hashes.size, masks.size)
+        for (index in 1 until hashes.size) {
+            assertTrue(
+                "the conditional table is out of order at " + index,
+                Integer.compareUnsigned(hashes[index - 1], hashes[index]) <= 0,
+            )
+        }
+        // A mask of zero would be a rule that can never fire: the generator writes those as
+        // unconditional rules instead.
+        for (index in masks.indices) {
+            assertTrue("entry " + index + " has an empty mask", masks[index] != 0)
+        }
     }
 }

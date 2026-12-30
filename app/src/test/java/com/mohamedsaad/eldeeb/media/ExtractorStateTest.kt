@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = android.app.Application::class)
-class ExtractorStateTest {
+class ExtractorStateTest : ArabicStringsTest() {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 

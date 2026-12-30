@@ -1,5 +1,7 @@
 package com.mohamedsaad.eldeeb.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -213,17 +215,24 @@ fun HomeScreen(
     // aria2 keeps an ended row in its stopped list while the same gid is also written into
     // history, so the list drew one film twice and every count was doubled. A row belongs to
     // exactly one of the two places: if it is still in the live list, history leaves it out.
-    val liveGids = state.items.map { it.gid }.toSet()
-    val historyRows = state.history.filter { record ->
-        record.id !in liveGids && when (filter) {
-            Filter.All -> true
-            Filter.Done -> record.outcome == DownloadRecord.Outcome.COMPLETE
-            // A row he removed himself is not a failure; it is simply not a download any more.
-            Filter.Failed -> record.outcome != DownloadRecord.Outcome.COMPLETE &&
-                record.outcome != DownloadRecord.Outcome.CANCELED
-            Filter.Running, Filter.Paused -> false
+    // These used to be rebuilt on every engine tick (up to 500 history rows each time).
+    val liveGids = remember(state.items) { state.items.mapTo(HashSet()) { it.gid } }
+    val ended = remember(state.history, liveGids) { state.history.filter { it.id !in liveGids } }
+    val historyRows = remember(ended, filter) {
+        ended.filter { record ->
+            when (filter) {
+                Filter.All -> true
+                Filter.Done -> record.outcome == DownloadRecord.Outcome.COMPLETE
+                // A row he removed himself is not a failure; it is simply not a download any more.
+                Filter.Failed -> record.outcome != DownloadRecord.Outcome.COMPLETE &&
+                    record.outcome != DownloadRecord.Outcome.CANCELED
+                Filter.Running, Filter.Paused -> false
+            }
         }
     }
+    // Keyed by the hour too, so "today" moves on after midnight.
+    val hour = System.currentTimeMillis() / 3_600_000L
+    val grouped = remember(historyRows, hour) { historyRows.groupBy { dayLabel(it.endedAt) } }
 
     val shown = state.items.filter { filter.accepts(it) }
 
@@ -267,7 +276,7 @@ fun HomeScreen(
                         selected = filter,
                         // The list under the chips holds finished rows from history too, so a
                         // chip counts those as well, or every count reads zero.
-                        items = state.items + historyRows.map { record ->
+                        items = state.items + remember(ended) { ended.map { record ->
                             DownloadItem(
                                 gid = record.id,
                                 name = record.name,
@@ -289,7 +298,7 @@ fun HomeScreen(
                                 isSingleServer = true,
                                 seeders = 0,
                             )
-                        },
+                        } },
                         onSelect = { filter = it },
                     )
                 }
@@ -300,6 +309,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
                 ) {
                     items(shown, key = { it.gid }) { item ->
+                        Box(Modifier.animateItem()) {
                         DownloadCard(
                             item = item,
                             notice = state.notices[item.gid],
@@ -322,6 +332,7 @@ fun HomeScreen(
                             onOpen = { onOpen(item.gid) },
                             onDetails = { onShowDetails(item.gid) },
                         )
+                        }
                     }
 
                     // Everything that is over, newest first, under today's work. The live list
@@ -334,10 +345,10 @@ fun HomeScreen(
                                 onClearAll = { clearHistoryArmed = true },
                             )
                         }
-                        val grouped = historyRows.groupBy { dayLabel(it.endedAt) }
                         grouped.forEach { (day, rows) ->
                             item(key = "day-$day") { DayHeader(day) }
                             items(rows, key = { "h-" + it.id }) { record ->
+                                Box(Modifier.animateItem()) {
                                 HistoryRow(
                                     record = record,
                                     onOpen = { onHistoryOpen(record) },
@@ -345,6 +356,7 @@ fun HomeScreen(
                                     onForget = { onHistoryForget(record) },
                                     onDetails = { detailsArmed = false; detailsRecord = record },
                                 )
+                                }
                             }
                         }
                     }
@@ -525,7 +537,7 @@ private fun RoundIconButton(glyph: Glyph, description: String, onClick: () -> Un
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(DeebSurface)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -605,8 +617,9 @@ private fun DownloadCard(
             }
 
             Spacer(Modifier.height(8.dp))
+            val shownProgress = animateFloatAsState(item.progress, tween(600), label = "progress")
             LinearProgressIndicator(
-                progress = { item.progress },
+                progress = { shownProgress.value },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                 color = accent,
                 trackColor = DeebTrack,
@@ -728,7 +741,7 @@ private fun IconButtonSmall(glyph: Glyph, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(30.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -747,7 +760,7 @@ private fun SmallAction(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (filled) color.copy(alpha = 0.12f) else Color.Transparent)
             .then(
                 if (filled) Modifier

@@ -297,9 +297,9 @@ private fun SettingsRow(
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(accent.copy(alpha = 0.14f))
-                .border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(11.dp)),
+                .border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             DeebIcon(glyph, accent, size = 18.dp)
@@ -355,7 +355,7 @@ private fun VipCard(onOpenVip: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(29.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(DeebAccent.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -397,7 +397,7 @@ private fun SubPage(title: String, onBack: () -> Unit, content: @Composable Colu
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(DeebSurface)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
@@ -960,7 +960,7 @@ private fun NoteCard(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 14.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(DeebInset)
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
@@ -1006,7 +1006,7 @@ private fun StepperRow(
         }
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(DeebInset)
                 .padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1088,7 +1088,7 @@ private fun SwitchRow(
 private fun Choice(title: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (selected) DeebAccent.copy(alpha = 0.12f) else DeebInset)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),

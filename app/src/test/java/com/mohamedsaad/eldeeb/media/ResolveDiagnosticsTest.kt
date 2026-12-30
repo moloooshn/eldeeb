@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,7 +9,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLHandshakeException
 
-class ResolveDiagnosticsTest {
+class ResolveDiagnosticsTest : ArabicStringsTest() {
 
     @Test
     fun aNetworkFailureIsRetryable() {

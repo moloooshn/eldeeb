@@ -389,6 +389,7 @@ fun AppRoot(
                                     notify(Strings.get(R.string.root_ads_allowed, host))
                                 },
                                 isBlockedUrl = vm::isBlockedUrl,
+                                isBlockedRequest = vm::isBlockedRequest,
                                 desktopMode = desktopMode,
                                 onToggleDesktopMode = { desktopMode = !desktopMode },
                                 searchEngine = settings.searchEngine,
@@ -604,7 +605,7 @@ internal fun NoticeBar(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
     Surface(
         color = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -677,7 +678,7 @@ internal fun TabStrip(
             Row(
                 modifier = Modifier
                     .padding(end = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
                         if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                         else MaterialTheme.colorScheme.surfaceVariant,
@@ -723,7 +724,7 @@ internal fun TabCounter(count: Int, onClick: () -> Unit) {
         modifier = Modifier
             .padding(start = 6.dp)
             .size(34.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -799,7 +800,7 @@ internal fun TabGrid(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable(onClick = onNewTab),
                 verticalAlignment = Alignment.CenterVertically,
@@ -819,11 +820,11 @@ private fun TabCard(tab: BrowserTabInfo, onSelect: () -> Unit, onClose: () -> Un
         modifier = Modifier
             .fillMaxWidth()
             .height(112.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
             .then(
                 if (tab.selected) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
                 } else {
                     Modifier
                 },

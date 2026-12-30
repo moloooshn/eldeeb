@@ -1,11 +1,12 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class DownloadNameTest {
+class DownloadNameTest : ArabicStringsTest() {
 
     @Test
     fun theTitleBecomesTheName() {

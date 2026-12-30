@@ -259,6 +259,8 @@ fun BrowserScreen(
     allowedHosts: List<String>,
     onAllowHost: (String) -> Unit,
     isBlockedUrl: (String) -> Boolean,
+    /** The same question with the request's page and kind, for the rules that carry a condition. */
+    isBlockedRequest: (String, String?, com.mohamedsaad.eldeeb.net.AdBlock.RequestType) -> Boolean = { url, _, _ -> isBlockedUrl(url) },
     desktopMode: Boolean,
     onToggleDesktopMode: () -> Unit,
     searchEngine: String = "google",
@@ -326,6 +328,10 @@ fun BrowserScreen(
     val liveImages = rememberUpdatedState(imagesEnabled)
     val liveAllowedHosts = rememberUpdatedState(allowedHosts)
     val liveIsBlockedUrl = rememberUpdatedState(isBlockedUrl)
+    val liveIsBlockedRequest = rememberUpdatedState(isBlockedRequest)
+    // The page a request came from, as the page itself sees it: this is what tells a
+    // third-party rule from a first-party one.
+    val livePageUrl = rememberUpdatedState(address)
     val liveDesktop = rememberUpdatedState(desktopMode)
     // URLs we have already asked the server about, so a page that requests the same file
     // repeatedly does not turn into repeated network calls.
@@ -911,7 +917,16 @@ fun BrowserScreen(
                                 }
                                 if (!liveAdBlock.value) return null
                                 if (liveAllowedHosts.value.any { it.equals(host, ignoreCase = true) }) return null
-                                if (!liveIsBlockedUrl.value(url)) return null
+                                // What kind of request this is, and which page it came from:
+                                // a rule that carries `$script` or `$third-party` is only
+                                // right if it is told both.
+                                val kind = com.mohamedsaad.eldeeb.net.AdBlock.typeOf(
+                                    isMainFrame = request.isForMainFrame,
+                                    destination = request.requestHeaders.anyHeader("sec-fetch-dest"),
+                                    accept = request.requestHeaders.anyHeader("accept"),
+                                    url = url,
+                                )
+                                if (!liveIsBlockedRequest.value(url, livePageUrl.value, kind)) return null
                                 blockedSeen.incrementAndGet()
                                 return WebResourceResponse(
                                     "text/plain",
@@ -1420,6 +1435,15 @@ private fun looksLikeUrl(text: String): Boolean {
 }
 
 /** Where the words go when they are not a link. */
+/**
+ * A request header by name, whatever case the WebView used.
+ *
+ * WebResourceRequest's header map is not guaranteed to keep one case, and a `Sec-Fetch-Dest`
+ * that reads as missing turns every script into an unknown request.
+ */
+private fun Map<String, String>.anyHeader(name: String): String? =
+    entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
 private fun searchUrl(engine: String, query: String): String {
     val q = Uri.encode(query)
     return when (engine) {

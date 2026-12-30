@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,7 +12,7 @@ import org.junit.Test
  * The shape below is what TikTok's page actually returned when fetched with a mobile user
  * agent: escaped slashes, playAddr at the top level, the sound inside the music object.
  */
-class TikTokTest {
+class TikTokTest : ArabicStringsTest() {
 
     private val page = """
         {"itemInfo":{"itemStruct":{"desc":"اول فيديو","video":{"playAddr":"https:\u002F\u002Fv16-webapp-prime.us.tiktok.com\/video\/tos\/abc.mp4",

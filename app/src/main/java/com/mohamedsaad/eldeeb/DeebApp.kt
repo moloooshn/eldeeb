@@ -40,6 +40,8 @@ class DeebApp : Application() {
             // before this build are the ones worth reading. Off the main thread: it touches
             // the disk, and the first screen does not wait for it.
             Crash.recordPreviousExits(this)
+            // Load the filter lists here so the first page does not pay for it on the UI thread.
+            runCatching { adBlock.size }
             media.init()
         }
     }

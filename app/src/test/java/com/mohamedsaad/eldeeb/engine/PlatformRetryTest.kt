@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.engine
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +11,7 @@ import org.junit.Test
  * It exists because the first version was wired to a URL the engine never recorded for a normal
  * download: the retry was there, the condition was right, and it never ran.
  */
-class PlatformRetryTest {
+class PlatformRetryTest : ArabicStringsTest() {
 
     @Test
     fun `the arabic certificate line the row shows counts as a refused handshake`() {

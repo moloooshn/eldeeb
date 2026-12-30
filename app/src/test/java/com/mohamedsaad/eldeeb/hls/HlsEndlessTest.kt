@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.hls
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,7 +80,7 @@ private class TinyServer : Closeable {
  * it complete. These tests hold that door shut: a short unterminated list fails loudly, a long
  * one is still a film, and a list that grows is followed until it ends.
  */
-class HlsEndlessTest {
+class HlsEndlessTest : ArabicStringsTest() {
 
     private lateinit var server: TinyServer
     private val base: String get() = "http://127.0.0.1:" + server.port

@@ -1,5 +1,6 @@
 package com.mohamedsaad.eldeeb.media
 
+import com.mohamedsaad.eldeeb.ArabicStringsTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * could throw out of the resolve and close the app, from nothing worse than a link whose
  * redirect was broken. A wrong answer is acceptable here; a crash is not.
  */
-class FacebookShareTest {
+class FacebookShareTest : ArabicStringsTest() {
 
     /** A local server that answers with the given raw responses, in order, then closes. */
     private class StubServer(private val responses: List<String>) {
