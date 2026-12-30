@@ -42,7 +42,7 @@ object DownloadName {
      * so they go; everything a file system refuses becomes one space; and the whole thing is
      * trimmed to what a file manager can show without hiding the extension.
      */
-    fun safe(raw: String): String = raw
+    fun safe(raw: String): String = HtmlText.decode(raw)
         .replace(Regex("#\\S+"), " ")
         .replace(Regex("@\\S+"), " ")
         .replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F\\u007F-\\u009F]"), " ")

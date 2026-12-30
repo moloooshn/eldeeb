@@ -79,12 +79,10 @@ object Instagram {
             ?: backward.find(html)?.groupValues?.get(1)
     }
 
-    /** The five entities Instagram actually writes, and the numeric form of each. */
-    internal fun decodeEntities(text: String): String = text
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&#x27;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
+    /**
+     * The title and the image URL as Instagram writes them: escaped HTML, sometimes escaped
+     * twice. Six named entities were not enough - a caption came through as `&#x6af;&#x627;`
+     * and the sheet showed it exactly like that.
+     */
+    internal fun decodeEntities(text: String): String = HtmlText.decode(text)
 }
