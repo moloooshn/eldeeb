@@ -41,6 +41,8 @@ class ContrastTest {
             "TURQUOISE" to DeebPalette.TURQUOISE,
             "GOLD" to DeebPalette.GOLD,
             "LIGHT" to DeebPalette.LIGHT,
+            "EMBER" to DeebPalette.EMBER,
+            "EMBER_LIGHT" to DeebPalette.EMBER_LIGHT,
         )
         for ((name, palette) in palettes) {
             val worst = worstOnButton(palette)
@@ -68,6 +70,8 @@ class ContrastTest {
             "TURQUOISE" to DeebPalette.TURQUOISE,
             "GOLD" to DeebPalette.GOLD,
             "LIGHT" to DeebPalette.LIGHT,
+            "EMBER" to DeebPalette.EMBER,
+            "EMBER_LIGHT" to DeebPalette.EMBER_LIGHT,
         )
         for ((name, palette) in palettes) {
             assertTrue(

@@ -514,4 +514,28 @@ or start from the browser. The download begins right away.</string>
     <string name="media_family_empty">Nothing of this kind on the page</string>
     <string name="msg_remux_hevc">HEVC (H.265): saved as TS, not MP4 yet. Plays in VLC.</string>
     <string name="msg_remux_ac3">AC-3 sound: saved as TS so the sound is kept. Plays in VLC.</string>
+
+    <!-- Files screen -->
+    <string name="root_tab_files">Files</string>
+    <string name="files_title">Files</string>
+    <string name="files_count">%1$s saved files</string>
+    <string name="files_storage">Storage</string>
+    <string name="files_storage_line">%1$s downloaded • %2$s free</string>
+    <string name="files_storage_unknown">Cannot read the storage space right now.</string>
+    <string name="files_videos">Videos</string>
+    <string name="files_audio">Audio</string>
+    <string name="files_archives">Archives</string>
+    <string name="files_other">Other</string>
+    <string name="files_kind_line">%1$s files • %2$s</string>
+    <string name="files_none">No files</string>
+    <string name="files_all">All</string>
+    <string name="files_torrents">Torrents</string>
+    <string name="files_empty">Nothing saved yet. Anything you download shows up here.</string>
+    <string name="files_empty_torrents">No torrent files saved.</string>
+    <string name="files_row_line">%1$s • %2$s</string>
+    <string name="files_details">Details</string>
+    <string name="home_free_space">%1$s free</string>
+    <string name="files_details_body">Size: %1$s\nDate: %2$s\nLocation: %3$s</string>
+    <string name="files_close">Close</string>
+    <string name="home_files_counter">Saved: %1$s</string>
 </resources>

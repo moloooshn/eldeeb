@@ -79,7 +79,7 @@ import com.mohamedsaad.eldeeb.media.VideoSites
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
-internal enum class Tab { Downloads, Browser, Settings }
+internal enum class Tab { Downloads, Browser, Files, Settings }
 
 @Composable
 fun AppRoot(
@@ -92,6 +92,17 @@ fun AppRoot(
     val context = LocalContext.current
     val state by vm.engineState.collectAsState()
     val settings by vm.settings.collectAsState()
+    // The files screen keeps its own filter, and reads the volume every time a download ends:
+    // free space moves with every finished file, and a bar that does not move is a lie.
+    var filesTorrentsOnly by remember { mutableStateOf(false) }
+    val downloadDir = remember(settings.saveToDownloadsFolder) {
+        if (settings.saveToDownloadsFolder) {
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+        } else {
+            context.filesDir
+        }
+    }
+    val storage = remember(state.history.size, downloadDir) { com.mohamedsaad.eldeeb.files.readStorage(downloadDir) }
     val incoming by sharedLink.collectAsState()
     val incomingTorrent by torrentFile.collectAsState()
     var notice by remember { mutableStateOf<Notice?>(null) }
@@ -462,6 +473,18 @@ fun AppRoot(
                             onHistoryForget = { record -> vm.forget(record.id) },
                             onHistoryDeleteFile = { record -> vm.deleteFile(record) },
                             onClearAllHistory = { vm.clearHistory() },
+                            freeBytes = storage?.freeBytes,
+                            onOpenFiles = { tab = Tab.Files },
+                        )
+                    }
+
+                    if (tab == Tab.Files) {
+                        FilesScreen(
+                            history = state.history,
+                            storage = storage,
+                            torrentsOnly = filesTorrentsOnly,
+                            onToggleTorrents = { filesTorrentsOnly = !filesTorrentsOnly },
+                            onOpen = { record -> openHistoryRecord(context, record) },
                         )
                     }
 
@@ -897,6 +920,7 @@ internal fun DeebBottomNav(
         ) {
             NavItem(Tab.Downloads, selected == Tab.Downloads, Strings.get(R.string.root_tab_downloads)) { onSelect(Tab.Downloads) }
             NavItem(Tab.Browser, selected == Tab.Browser, Strings.get(R.string.root_tab_browser)) { onSelect(Tab.Browser) }
+            NavItem(Tab.Files, selected == Tab.Files, Strings.get(R.string.root_tab_files)) { onSelect(Tab.Files) }
             NavItem(Tab.Settings, selected == Tab.Settings, Strings.get(R.string.root_tab_settings)) { onSelect(Tab.Settings) }
         }
         if (bottomInset != null) {
@@ -924,6 +948,7 @@ private fun NavItem(tab: Tab, active: Boolean, label: String, onClick: () -> Uni
                 painterResource(R.drawable.ic_globe), contentDescription = null,
                 tint = tint, modifier = Modifier.size(23.dp),
             )
+            Tab.Files -> DeebIcon(Glyph.Folder, tint, size = 23.dp)
             Tab.Settings -> DeebIcon(Glyph.Sliders, tint, size = 23.dp)
         }
         Spacer(Modifier.height(4.dp))

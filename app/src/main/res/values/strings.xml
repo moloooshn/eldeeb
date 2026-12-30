@@ -511,4 +511,28 @@
     <string name="media_family_empty">مفيش حاجة من النوع ده في الصفحة</string>
     <string name="msg_remux_hevc">HEVC (H.265): اتحفظ TS، لسه مش بيتحوّل MP4. بيتشغّل في VLC.</string>
     <string name="msg_remux_ac3">الصوت AC-3: اتحفظ TS عشان الصوت ميضيعش. بيتشغّل في VLC.</string>
+
+    <!-- الملفات: the files screen -->
+    <string name="root_tab_files">الملفات</string>
+    <string name="files_title">الملفات</string>
+    <string name="files_count">%1$s ملف محفوظ</string>
+    <string name="files_storage">مساحة التخزين</string>
+    <string name="files_storage_line">تم تحميل %1$s • متاح %2$s</string>
+    <string name="files_storage_unknown">مش قادر أقرا مساحة التخزين دلوقتي.</string>
+    <string name="files_videos">فيديوهات</string>
+    <string name="files_audio">صوتيات</string>
+    <string name="files_archives">ملفات مضغوطة</string>
+    <string name="files_other">ملفات تانية</string>
+    <string name="files_kind_line">%1$s ملف • %2$s</string>
+    <string name="files_none">مفيش ملف</string>
+    <string name="files_all">الكل</string>
+    <string name="files_torrents">تورنت</string>
+    <string name="files_empty">مفيش ملفات محفوظة لسه. أي حاجة تنزّلها هتظهر هنا.</string>
+    <string name="files_empty_torrents">مفيش ملفات تورنت محفوظة.</string>
+    <string name="files_row_line">%1$s • %2$s</string>
+    <string name="files_details">التفاصيل</string>
+    <string name="home_free_space">%1$s فاضية</string>
+    <string name="files_details_body">الحجم: %1$s\nالتاريخ: %2$s\nالمكان: %3$s</string>
+    <string name="files_close">تمام</string>
+    <string name="home_files_counter">السجل والنشط: %1$s</string>
 </resources>

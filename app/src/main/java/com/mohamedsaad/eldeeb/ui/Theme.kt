@@ -95,6 +95,40 @@ object DeebPalette {
         dangerSurface = Color(0xFF171010),
     )
 
+
+    /**
+     * His identity, as he drew it and then chose in one word: «احمر».
+     *
+     * Rose-red `#E11D48` is the design's own accent. It is used as-is for fills and for the
+     * button's gradient, but the accent that carries text is one step lighter (`#F43F5E`),
+     * because `#E11D48` measures 3.98:1 on the card surface and the app's floor for text is
+     * 4.5:1. The button keeps the deeper red with a white label: 4.70:1 at the near end of the
+     * gradient, 6.29:1 at the far end. Amber `#F59E0B` is the second colour, near-black
+     * `#09090B` is the base.
+     */
+    val EMBER = DeebColors(
+        bg = Color(0xFF09090B), surface = Color(0xFF121216), surfaceAlt = Color(0xFF1A1A22),
+        accent = Color(0xFFF43F5E), accentDim = Color(0xFF3A0E1B), text = Color(0xFFF4F4F5),
+        muted = Color(0xFF8E8E9A), danger = Color(0xFFEF4444), errText = Color(0xFFF87171),
+        inset = Color(0xFF0E0E12), line = Color(0xFF27272A), ok = Color(0xFF10B981),
+        wait = Color(0xFFF59E0B), verify = Color(0xFFA78BFA), pausedFill = Color(0xFF6B6B76),
+        track = Color(0xFF23232D), onAccent = Color(0xFFFFFFFF), warn = Color(0xFFF59E0B),
+        ctaStart = Color(0xFFE11D48), ctaEnd = Color(0xFFBE123C), ctaEdge = Color(0xFFFB7185),
+        dangerSurface = Color(0xFF1B0D10),
+    )
+
+    /** Daylight in the same identity: the deeper red, because a light accent cannot carry white. */
+    val EMBER_LIGHT = DeebColors(
+        bg = Color(0xFFFAFAFA), surface = Color(0xFFFFFFFF), surfaceAlt = Color(0xFFF4F4F5),
+        accent = Color(0xFFBE123C), accentDim = Color(0xFFFEE2E6), text = Color(0xFF0B0B0F),
+        muted = Color(0xFF52525B), danger = Color(0xFFB91C1C), errText = Color(0xFFB91C1C),
+        inset = Color(0xFFF4F4F5), line = Color(0xFFE4E4E7), ok = Color(0xFF047857),
+        wait = Color(0xFFB45309), verify = Color(0xFF6D28D9), pausedFill = Color(0xFF71717A),
+        track = Color(0xFFE4E4E7), onAccent = Color(0xFFFFFFFF), warn = Color(0xFF92400E),
+        ctaStart = Color(0xFFBE123C), ctaEnd = Color(0xFF9F1239), ctaEdge = Color(0xFFFDA4AF),
+        dangerSurface = Color(0xFFFEF2F2),
+    )
+
     /**
      * Daylight, as a whole set rather than a patch per screen.
      *
@@ -115,11 +149,11 @@ object DeebPalette {
     )
 
     @Volatile
-    var current: DeebColors = CYAN
+    var current: DeebColors = EMBER
 
     /** The dark look in use; kept apart so daylight does not overwrite his dark choice. */
     @Volatile
-    var currentDark: DeebColors = CYAN
+    var currentDark: DeebColors = EMBER
 }
 
 val DeebBg: Color get() = DeebPalette.current.bg
@@ -168,23 +202,24 @@ private val DeebScheme: androidx.compose.material3.ColorScheme
  * The same palette in daylight: his teal kept for fills, darkened where it has to carry
  * text on white, and the warning amber darkened for the same reason.
  */
-private val DeebLightScheme = lightColorScheme(
-    primary = Color(0xFF0A7F6C),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFCDF3E8),
-    onPrimaryContainer = Color(0xFF04352A),
-    secondary = Color(0xFF0A7F6C),
-    onSecondary = Color(0xFFFFFFFF),
-    background = Color(0xFFF3F6FA),
-    onBackground = Color(0xFF0B1220),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0B1220),
-    surfaceVariant = Color(0xFFE9EFF5),
-    onSurfaceVariant = Color(0xFF55657A),
-    outline = Color(0xFFD2DBE4),
-    error = Color(0xFFC62828),
+private val DeebLightScheme: androidx.compose.material3.ColorScheme
+    get() = lightColorScheme(
+    primary = DeebPalette.EMBER_LIGHT.accent,
+    onPrimary = DeebPalette.EMBER_LIGHT.onAccent,
+    primaryContainer = DeebPalette.EMBER_LIGHT.accentDim,
+    onPrimaryContainer = DeebPalette.EMBER_LIGHT.text,
+    secondary = DeebPalette.EMBER_LIGHT.accent,
+    onSecondary = DeebPalette.EMBER_LIGHT.onAccent,
+    background = DeebPalette.EMBER_LIGHT.bg,
+    onBackground = DeebPalette.EMBER_LIGHT.text,
+    surface = DeebPalette.EMBER_LIGHT.surface,
+    onSurface = DeebPalette.EMBER_LIGHT.text,
+    surfaceVariant = DeebPalette.EMBER_LIGHT.surfaceAlt,
+    onSurfaceVariant = DeebPalette.EMBER_LIGHT.muted,
+    outline = DeebPalette.EMBER_LIGHT.line,
+    error = DeebPalette.EMBER_LIGHT.danger,
     onError = Color(0xFFFFFFFF),
-    tertiary = Color(0xFF8A5A00),
+    tertiary = DeebPalette.EMBER_LIGHT.warn,
     onTertiary = Color(0xFFFFFFFF),
 )
 
@@ -233,7 +268,7 @@ fun DeebTheme(mode: String = "dark", content: @Composable () -> Unit) {
         else -> true
     }
     // The chosen dark look is kept when the mode is dark; daylight uses its own set.
-    DeebPalette.current = if (dark) DeebPalette.currentDark else DeebPalette.LIGHT
+    DeebPalette.current = if (dark) DeebPalette.currentDark else DeebPalette.EMBER_LIGHT
     // The direction belongs to the language, not to the app: Arabic reads right to left and
     // English left to right, and a screen laid out the wrong way is a broken screen.
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language.orEmpty()

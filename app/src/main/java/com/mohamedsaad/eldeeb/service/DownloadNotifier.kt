@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import com.mohamedsaad.eldeeb.MainActivity
 import com.mohamedsaad.eldeeb.R
@@ -51,10 +52,12 @@ object DownloadNotifier {
     private const val TITLE_DARK = 0xFFEAF2FB.toInt()
     private const val SUB_LIGHT = 0xFF5B6B80.toInt()
     private const val SUB_DARK = 0xFF93A8C2.toInt()
-    private const val ACCENT_LIGHT = 0xFF0891B2.toInt()
-    private const val ACCENT_DARK = 0xFF22D3EE.toInt()
-    private const val ON_ACCENT_LIGHT = 0xFFFFFFFF.toInt()
-    private const val ON_ACCENT_DARK = 0xFF04222B.toInt()
+    // The notification's colour comes from the palette, not from a copy of it: when the accent
+    // changed, this file kept the old cyan and the notification was the one place still wrong.
+    private val ACCENT_LIGHT get() = com.mohamedsaad.eldeeb.ui.DeebPalette.EMBER_LIGHT.accent.toArgb()
+    private val ACCENT_DARK get() = com.mohamedsaad.eldeeb.ui.DeebPalette.EMBER.accent.toArgb()
+    private val ON_ACCENT_LIGHT get() = com.mohamedsaad.eldeeb.ui.DeebPalette.EMBER_LIGHT.onAccent.toArgb()
+    private val ON_ACCENT_DARK get() = com.mohamedsaad.eldeeb.ui.DeebPalette.EMBER.onAccent.toArgb()
     private const val CANCEL_LIGHT = 0xFFDC2626.toInt()
     private const val CANCEL_DARK = 0xFFFF8A8A.toInt()
 

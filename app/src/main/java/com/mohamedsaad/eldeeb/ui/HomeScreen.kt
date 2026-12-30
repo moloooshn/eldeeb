@@ -76,6 +76,10 @@ fun HomeScreen(
     onHistoryForget: (DownloadRecord) -> Unit = {},
     onHistoryDeleteFile: (DownloadRecord) -> Unit = {},
     onClearAllHistory: () -> Unit = {},
+    /** Free space on the volume the downloads land on, for the header strip. Null when unknown. */
+    freeBytes: Long? = null,
+    /** Tapping the counter opens الملفات, where the saved files are. */
+    onOpenFiles: () -> Unit = {},
 ) {
     var selecting by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
@@ -247,7 +251,12 @@ fun HomeScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-            Header(state = state, onSettings = onOpenSettings)
+            Header(
+                state = state,
+                onSettings = onOpenSettings,
+                freeBytes = freeBytes,
+                onOpenFiles = onOpenFiles,
+            )
 
             if (selecting) {
                 SelectionBar(
@@ -375,6 +384,10 @@ fun HomeScreen(
     }
 }
 
+/** How many files the app has actually saved: finished downloads, nothing else. */
+private fun savedFileCount(state: EngineState): Int =
+    state.history.count { it.outcome == DownloadRecord.Outcome.COMPLETE }
+
 /** Which slice of the list is on screen. */
 private enum class Filter(@androidx.annotation.StringRes val labelRes: Int) {
     All(R.string.home_all),
@@ -440,7 +453,12 @@ private fun FilterRow(
 }
 
 @Composable
-private fun Header(state: EngineState, onSettings: () -> Unit) {
+private fun Header(
+    state: EngineState,
+    onSettings: () -> Unit,
+    freeBytes: Long? = null,
+    onOpenFiles: () -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -486,6 +504,33 @@ private fun Header(state: EngineState, onSettings: () -> Unit) {
                             else -> DeebWarn
                         },
                     ),
+            )
+        }
+
+        // The header strip from his design: free space on one side, and a counter that opens
+        // the files screen on the other. Both are numbers the app already knows, so neither
+        // can drift from the truth behind it.
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (freeBytes != null) {
+                PillChip(
+                    label = Strings.get(R.string.home_free_space, Bidi.ltr(formatBytes(freeBytes))),
+                    selected = false,
+                    onClick = onOpenFiles,
+                    accent = DeebAccent,
+                    glyph = Glyph.Folder,
+                )
+            }
+            PillChip(
+                label = Strings.get(R.string.home_files_counter, Bidi.ltr(savedFileCount(state))),
+                selected = false,
+                onClick = onOpenFiles,
+                accent = DeebAccent,
+                glyph = Glyph.Download,
             )
         }
 
