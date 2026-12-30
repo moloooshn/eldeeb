@@ -62,6 +62,24 @@ android {
         sourceSets.getByName("main").jniLibs.directories.add(prebuiltNative.path)
     }
 
+    /**
+     * One ABI in the file. The abiFilters below only bound what this module builds; a dependency
+     * that ships its own .so files still arrives with every architecture it carries, which is why
+     * the first build of this fork came out at 177 MB with armeabi-v7a and x86_64 inside it. The
+     * excludes are what actually keep them out.
+     */
+    packaging {
+        jniLibs {
+            excludes += listOf(
+                "lib/armeabi-v7a/**",
+                "lib/x86/**",
+                "lib/x86_64/**",
+                "lib/mips/**",
+                "lib/mips64/**",
+            )
+        }
+    }
+
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.subhashh.lumen"
