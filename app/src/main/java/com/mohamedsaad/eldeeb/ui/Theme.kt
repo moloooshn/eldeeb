@@ -62,7 +62,12 @@ object DeebPalette {
         inset = Color(0xFF0C1626), line = Color(0xFF1B2E46), ok = Color(0xFF22C55E),
         wait = Color(0xFF38BDF8), verify = Color(0xFFA98BFF), pausedFill = Color(0xFF5B7288),
         track = Color(0xFF16233A), onAccent = Color(0xFF04222B), warn = Color(0xFFFFC24B),
-        ctaStart = Color(0xFF22D3EE), ctaEnd = Color(0xFF2F6BFF), ctaEdge = Color(0xFF9BE7FF),
+        // The button's label is dark (see onAccent below), because white on this cyan
+        // measures 1.81:1 - unreadable. Dark text then has to clear 4.5:1 against the far end
+        // of the gradient as well as the near one, and the old blue (2F6BFF) only reached
+        // 3.68:1 there. This blue is the same hue, light enough for the label to read:
+        // 5.04:1 at the far end, 9.16:1 at the near one.
+        ctaStart = Color(0xFF22D3EE), ctaEnd = Color(0xFF4A8CF8), ctaEdge = Color(0xFF9BE7FF),
         dangerSurface = Color(0xFF16100F),
     )
 

@@ -223,10 +223,13 @@ fun CtaButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
             text = text,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            // Dark, not white: white on this gradient measured 1.81:1. Every palette's
+            // onAccent clears 4.5:1 against both ends of its own gradient, and the daylight
+            // palette's onAccent is white on a dark teal button, which is the same rule.
+            color = DeebOnAccent,
         )
         Spacer(Modifier.width(10.dp))
-        DeebIcon(Glyph.Download, Color.White, size = 21.dp)
+        DeebIcon(Glyph.Download, DeebOnAccent, size = 21.dp)
     }
 }
 
