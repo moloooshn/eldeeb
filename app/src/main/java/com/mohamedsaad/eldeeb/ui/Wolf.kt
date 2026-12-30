@@ -44,13 +44,14 @@ private const val CHIN = "M100 153 L100 168"
 private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
 
 /**
- * Mo's own logo, exactly as he sent it (drawable-nodpi/logo_mo.png, 581 x 690, white on
- * transparent). Nothing is redrawn, added or cleaned up here: the file is the mark.
+ * The app's mark: Mo's fire fox curled round the download arrow, the same artwork as the launcher
+ * icon (drawable-nodpi/logo_new.png). It is the artwork itself, cropped to its own circle so the
+ * black corners do not sit as a square on the app's backgrounds; nothing is redrawn or recoloured.
  */
 @Composable
 fun WolfLogo(modifier: Modifier = Modifier, size: Dp = 30.dp, alpha: Float = 1f) {
     Image(
-        painter = painterResource(R.drawable.logo_mo),
+        painter = painterResource(R.drawable.logo_new),
         contentDescription = null,
         alpha = alpha,
         modifier = modifier.size(size),
