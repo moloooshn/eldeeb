@@ -16,6 +16,11 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# Attaching the APK to the release needs a token that may write; without this the default
+# token is read-only on a repository created today, and that step fails after the build is done.
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
