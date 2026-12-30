@@ -1083,13 +1083,15 @@ private fun percentLabel(item: DownloadItem, publishing: Boolean): String = when
  * The end of a name is the part that says what the file is (".mp4", ".apk"), so the middle is
  * what goes. A wrapped name split at the width looked like two different files.
  *
- * Twenty characters is what the rendered card holds at 15sp in its name column before it
- * truncates; the screenshot that showed "alnada-3.3.12-play.a" over "pk" is where the number
- * comes from. The full name is still in the details sheet.
+ * Sixteen characters, not twenty: the rendered card holds about nineteen at 15sp in its name
+ * column, and a shortened name that is still too long gets a second ellipsis from the Text, so
+ * "alnada…3.12-play.apk" came out as "alnada…3.12-play…". Sixteen leaves the room for the one
+ * ellipsis this function writes. The full name is still in the details sheet.
  */
-internal fun shortName(name: String, max: Int = 20): String {
+internal fun shortName(name: String, max: Int = 16): String {
     if (name.length <= max) return name
-    val tail = (max - 1) / 2 + 4
+    // The end gets the larger half: ".apk" and ".mp4" are what say a file is a file.
+    val tail = 8
     val head = max - 1 - tail
     return name.take(head) + "…" + name.takeLast(tail)
 }
