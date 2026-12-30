@@ -65,18 +65,22 @@ jobs:
             printf 'sdk.dir=%s\n' "$ANDROID_HOME" > sowari/app/local.properties
             cd sowari/app
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            # The profile build type: release-optimised (R8 + resource shrinking) but
+            # debug-signed, so it installs beside nothing and keeps the same app id. The
+            # debug APK measured 134 MB even with one ABI, which is over the 50 MB
+            # channel it has to travel through; this is the honest next measurement.
+            ./gradlew :app:assembleProfile --no-daemon --stacktrace
 
       - run:
           name: Checksums
           command: |
-            APK=sowari/app/app/build/outputs/apk/debug/app-debug.apk
+            APK=$(find sowari/app/app/build/outputs/apk/profile -name "*.apk" | head -1)
             ls -l "$APK"
             sha256sum "$APK" | tee /tmp/sowari.sha256
             cp /tmp/sowari.sha256 artifacts-sha256.txt
 
       - store_artifacts:
-          path: sowari/app/app/build/outputs/apk/debug
+          path: sowari/app/app/build/outputs/apk/profile
           destination: apk
 
       - store_artifacts:
