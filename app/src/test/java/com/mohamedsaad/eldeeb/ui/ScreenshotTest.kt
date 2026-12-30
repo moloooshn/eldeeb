@@ -119,6 +119,41 @@ class ScreenshotTest {
         speedSeries = List(40) { (3_000_000 + (it % 7) * 900_000).toLong() },
     )
 
+    /**
+     * الملفات, drawn with the files a phone would actually have. The storage numbers are a
+     * fixed pair rather than the build machine's disk, because the point of the shot is the
+     * layout: a bar, two numbers, three cards and a list.
+     */
+    @Test
+    fun filesList() {
+        val history = listOf(
+            record("f1", "فرح-سلمى-كليب.mp4", 220_000_000, 1_700_000_000_000),
+            record("f2", "حلقة-البودكاست-12.mp3", 44_000_000, 1_699_000_000_000),
+            record("f3", "وثائقي-البحر.mkv", 480_000_000, 1_698_000_000_000, torrent = true),
+            record("f4", "alnada-3.3.12-play.apk", 55_385_078, 1_697_000_000_000),
+        )
+        shoot("files-list") {
+            FilesScreen(
+                history = history,
+                storage = com.mohamedsaad.eldeeb.files.StorageInfo(
+                    totalBytes = 128_000_000_000,
+                    freeBytes = 45_000_000_000,
+                ),
+                torrentsOnly = false,
+                onToggleTorrents = {},
+                onOpen = {},
+            )
+        }
+    }
+
+    private fun record(id: String, name: String, bytes: Long, endedAt: Long, torrent: Boolean = false) =
+        com.mohamedsaad.eldeeb.history.DownloadRecord(
+            id = id, name = name, url = "", dir = "/storage/emulated/0/Download",
+            totalBytes = bytes, doneBytes = bytes,
+            outcome = com.mohamedsaad.eldeeb.history.DownloadRecord.Outcome.COMPLETE,
+            endedAt = endedAt, isTorrent = torrent,
+        )
+
     @Test
     fun homeList() {
         shoot("home-list") {

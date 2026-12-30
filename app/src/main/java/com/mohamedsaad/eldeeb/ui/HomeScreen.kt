@@ -384,9 +384,14 @@ fun HomeScreen(
     }
 }
 
-/** How many files the app has actually saved: finished downloads, nothing else. */
+/**
+ * «السجل والنشط»: everything the app has saved, whether the engine still holds it or has let it
+ * go. The counter used to read the history alone, which said 0 while the screen in front of it
+ * said "تم التحميل 1" - the two numbers disagreeing on the same screen is worse than no number.
+ */
 private fun savedFileCount(state: EngineState): Int =
-    state.history.count { it.outcome == DownloadRecord.Outcome.COMPLETE }
+    state.history.count { it.outcome == DownloadRecord.Outcome.COMPLETE } +
+        state.items.count { it.status == DownloadItem.Status.COMPLETE }
 
 /** Which slice of the list is on screen. */
 private enum class Filter(@androidx.annotation.StringRes val labelRes: Int) {

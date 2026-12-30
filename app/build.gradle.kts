@@ -20,8 +20,8 @@ android {
         applicationId = "com.mohamedsaad.eldeeb.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 89
-        versionName = "0.18.26"
+        versionCode = 90
+        versionName = "0.18.27"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
