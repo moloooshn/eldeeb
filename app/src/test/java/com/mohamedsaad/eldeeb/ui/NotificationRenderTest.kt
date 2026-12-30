@@ -255,9 +255,24 @@ class NotificationRenderTest {
                 contrast(card, DownloadNotifier.accentColor(dark)) > 3.0,
             )
         }
-        // The pause button carries white-on-teal (light) and ink-on-teal (dark): both readable.
-        assertTrue("button text on light teal", contrast(0xFF0E7490.toInt(), DownloadNotifier.buttonTextColor(false)) > 4.5)
-        assertTrue("button text on dark teal", contrast(0xFF22D3EE.toInt(), DownloadNotifier.buttonTextColor(true)) > 4.5)
+        // The pause button carries the palette's own button colour, so the test asks the
+        // palette rather than keeping a copy of a colour that has since changed: the two
+        // literals that used to sit here were the old teal, and they went stale the moment the
+        // accent did.
+        assertTrue(
+            "button text on the light button",
+            contrast(
+                com.mohamedsaad.eldeeb.ui.DeebPalette.EMBER_LIGHT.ctaStart.toArgb(),
+                DownloadNotifier.buttonTextColor(false),
+            ) > 4.5,
+        )
+        assertTrue(
+            "button text on the dark button",
+            contrast(
+                com.mohamedsaad.eldeeb.ui.DeebPalette.EMBER.ctaStart.toArgb(),
+                DownloadNotifier.buttonTextColor(true),
+            ) > 4.5,
+        )
     }
 
     @Test
