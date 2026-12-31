@@ -57,20 +57,8 @@ jobs:
         working-directory: sowari/app
         run: |
           set -o pipefail
-          # The profile build type only narrows to arm64 when the Lab is checked out, so without it
-          # the APK carries arm64-v8a, armeabi-v7a and x86_64 and doubles in size. This asks AGP for
-          # one ABI without touching the project's own build files.
-          ./gradlew :app:assembleProfile -Pandroid.injected.build.abi=arm64-v8a --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
-
-      - name: Publish the build log on failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="sowari-log-${{ github.run_number }}"
-          { echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "commit: $GITHUB_SHA"; echo; java -version 2>&1; echo; tail -400 /tmp/build-log.txt; } > /tmp/fail.txt || true
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "صوري build log $TAG" --notes "Build log for the failed run." /tmp/fail.txt || true
+          # Arm64 only, through the project's own ABI split (see .github/abi-arm64.gradle).
+          ./gradlew :app:assembleProfile --init-script "$GITHUB_WORKSPACE/.github/abi-arm64.gradle" --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
 
       - name: Facts about the APK
         run: |
@@ -112,3 +100,13 @@ jobs:
             --notes "Profile build of صوري from the sowari-profile branch, commit $GITHUB_SHA. Signed with the runner's debug keystore. See build-info.txt for the version and the certificate fingerprint." \
             sowari-profile.apk sha256.txt build-info.txt
           echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/sowari-profile.apk"
+
+      - name: Publish the build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="sowari-log-${{ github.run_number }}"
+          { echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "commit: $GITHUB_SHA"; echo; java -version 2>&1; echo; tail -400 /tmp/build-log.txt; } > /tmp/fail.txt || true
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "صوري build log $TAG" --notes "Build log for the failed run." /tmp/fail.txt || true
