@@ -1843,4 +1843,7 @@
     <string name="keys_select_all">Select All</string>
     <string name="keys_more_columns">More Columns</string>
     <string name="keys_fewer_columns">Fewer Columns</string>
+    <string name="places_map_counts">%1$s on the map · %2$s with no place (%3$d%%)</string>
+    <string name="places_without_location">No place (%1$s)</string>
+    <string name="common_close">Close</string>
 </resources>

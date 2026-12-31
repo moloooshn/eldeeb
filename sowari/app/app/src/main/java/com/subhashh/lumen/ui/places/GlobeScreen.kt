@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -79,6 +80,9 @@ import kotlin.math.hypot
 internal fun GlobeScreen(
     globe: GlobeState,
     places: List<Place>,
+    /** Every photo that has real coordinates of its own, and the ones that have none at all. */
+    spots: List<Pair<Long, GeoPoint>>,
+    missing: List<MediaItem>,
     /** Not under the page of a place opened from it: Back is that page's then. */
     onTop: Boolean,
     /** The library's items by id, for the photos of the chosen place. */
@@ -92,6 +96,7 @@ internal fun GlobeScreen(
     val scope = rememberCoroutineScope()
     val still = LocalMotion.current.reduce
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var showMissing by rememberSaveable { mutableStateOf(false) }
     val place = places.firstOrNull { it.key == chosen }
     val hits = remember { GlobeHits() }
     LaunchedEffect(places) { globe.face(globeCenter(places)) }
@@ -113,6 +118,11 @@ internal fun GlobeScreen(
         val hit = hits.at(at)
         when {
             hit == null -> chosen = null
+            // A photo's own pin: closer, never a town's middle.
+            hit.point != null -> {
+                chosen = null
+                scope.launch { globe.fly(hit.point, maxOf(globe.zoom * 2.4f, 3.2f), still) }
+            }
             hit.places.size == 1 || globe.zoom >= GlobeState.MaxZoom * 0.95f -> choose(hit.places.first())
             else -> {
                 chosen = null
@@ -126,7 +136,7 @@ internal fun GlobeScreen(
     // The page it opened from shows through until the globe has grown.
     Box(modifier.fillMaxSize().drawBehind { drawRect(paper, alpha = flight.pageAlpha()) }) {
         Globe(
-            globe, places, pin = if (wide) 64.dp else 50.dp, counts = true,
+            globe, places, pin = if (wide) 64.dp else 50.dp, counts = true, spots = spots,
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -193,6 +203,59 @@ internal fun GlobeScreen(
                 } else Offset(size.width / 2f, size.height * 0.42f) to minOf(size.width * 0.4125f, size.height * 0.3f)
             },
         )
+
+        // What the map is made of, said out loud: the photos with their own coordinates, and the
+        // ones that have none - which are not drawn anywhere, and open as a list of their own.
+        if (spots.isNotEmpty() || missing.isNotEmpty()) {
+            val total = spots.size + missing.size
+            val percent = if (total > 0) Math.round(spots.size * 100f / total) else 0
+            Text(
+                stringResource(R.string.places_map_counts, spots.size.formatted(), missing.size.formatted(), percent),
+                color = Lumen.colors.secondary,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = statusTop + 6.dp, start = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+                    .pressable({ if (missing.isNotEmpty()) showMissing = true }, pressedScale = 0.96f)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+
+        // The photos with no coordinates at all: a list of their own, never a point on the map.
+        if (showMissing) {
+            BackHandler { showMissing = false }
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.places_without_location, missing.size.formatted()),
+                        color = Lumen.colors.text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = Lumen.type.strong,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        stringResource(R.string.common_close),
+                        color = Lumen.colors.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.pressable({ showMissing = false }, pressedScale = 0.94f).padding(8.dp),
+                    )
+                }
+                LazyVerticalGrid(
+                    GridCells.Fixed(3),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = navBottom + 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(missing, key = { it.id }) { item -> PhotoThumb(item, if (Lumen.material) 16.dp else 10.dp, Modifier.fillMaxWidth()) { } }
+                }
+            }
+        }
 
         val panel = if (wide) Modifier.align(Alignment.CenterEnd).padding(top = statusTop + 8.dp, bottom = navBottom + 16.dp, end = 16.dp).width(PanelWidth).fillMaxHeight()
         else Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = navBottom + 8.dp).fillMaxWidth()

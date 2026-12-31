@@ -448,4 +448,7 @@
     <string name="settings_entry_search_quality">البحث عن الجودة</string>
     <string name="settings_entry_search_model">البحث عن الموديل</string>
     <string name="settings_entry_indexed">مدرجة</string>
+    <string name="places_map_counts">%1$s على الخريطة · %2$s بدون موقع (%3$d%%)</string>
+    <string name="places_without_location">بدون موقع (%1$s)</string>
+    <string name="common_close">إغلاق</string>
 </resources>

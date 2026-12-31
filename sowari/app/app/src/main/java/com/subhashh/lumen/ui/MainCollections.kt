@@ -233,13 +233,16 @@ internal fun MainState.collectionPages(
     val placesPage: @Composable (Modifier) -> Unit = { pageModifier ->
         // The map: every photo at its own coordinates. Opened from the Places page's button.
         var mapOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        val mapPoints by produceState(initialValue = emptyList<Pair<Long, com.subhashh.lumen.data.GeoPoint>>() to 0, library) {
+        val mapPoints by produceState(
+            initialValue = com.subhashh.lumen.ui.map.PhotoMapPoints(emptyList(), emptyList()),
+            library,
+        ) {
             value = com.subhashh.lumen.ui.map.photoMapPoints(context, library.orEmpty())
         }
         if (mapOpen) {
             com.subhashh.lumen.ui.map.PhotoMapScreen(
-                points = mapPoints.first,
-                withoutLocation = mapPoints.second,
+                points = mapPoints.points,
+                withoutLocation = mapPoints.missing.size,
                 dark = com.subhashh.lumen.ui.theme.LocalDarkTheme.current,
                 onOpenPhoto = null,
                 modifier = pageModifier,
@@ -265,6 +268,8 @@ internal fun MainState.collectionPages(
         com.subhashh.lumen.ui.places.GlobeScreen(
             globe = globe,
             places = places,
+            spots = mapPoints.points,
+            missing = mapPoints.missing,
             onTop = openCollection == CollectionKeys.Globe,
             library = byId,
             statusTop = statusTop,

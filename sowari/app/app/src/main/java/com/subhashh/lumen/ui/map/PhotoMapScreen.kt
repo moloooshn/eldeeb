@@ -252,15 +252,25 @@ private fun onTap(map: MapLibreMap, at: LatLng, onOpenPhoto: ((Long) -> Unit)?) 
     onOpenPhoto?.invoke(id)
 }
 
-/** Every located item in [library] with its own coordinates, and how many have none. */
-suspend fun photoMapPoints(context: Context, library: List<MediaItem>): Pair<List<Pair<Long, GeoPoint>>, Int> =
+/** What a map is made of: the photos that have their own coordinates, and the ones that have none. */
+data class PhotoMapPoints(
+    val points: List<Pair<Long, GeoPoint>>,
+    /** Not drawn anywhere: a photo with no coordinates is never put on a guessed spot. */
+    val missing: List<MediaItem>,
+)
+
+/**
+ * Every item in [library] with its own coordinates read from its own file, and the ones with none.
+ * Nothing here invents a position: no town's middle, no last known place.
+ */
+suspend fun photoMapPoints(context: Context, library: List<MediaItem>): PhotoMapPoints =
     withContext(Dispatchers.IO) {
         val stored = PlaceStore.of(context).all()
         val points = ArrayList<Pair<Long, GeoPoint>>(library.size)
-        var missing = 0
+        val missing = ArrayList<MediaItem>()
         for (item in library) {
             val point = stored[item.id]?.point
-            if (point == null) missing++ else points.add(item.id to point)
+            if (point == null) missing.add(item) else points.add(item.id to point)
         }
-        points to missing
+        PhotoMapPoints(points, missing)
     }

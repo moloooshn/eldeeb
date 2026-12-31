@@ -79,4 +79,7 @@
     <string name="main_unlock_lumen">فتح Lumen</string>
     <string name="main_pick_choose_photos">اختر الصور</string>
     <string name="main_pick_choose_a_photo">اخار صورة</string>
+    <string name="places_map_counts">%1$s على الخريطة · %2$s من غير مكان (%3$d%%)</string>
+    <string name="places_without_location">من غير مكان (%1$s)</string>
+    <string name="common_close">إغلاق</string>
 </resources>

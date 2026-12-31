@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -48,7 +49,39 @@ import kotlin.math.roundToInt
 
 /** Places drawn as one pin where they'd overlap: the most photographed one's cover, and all their photos counted. */
 @Immutable
-internal data class GlobePin(val x: Float, val y: Float, val places: List<Place>, val count: Int)
+internal data class GlobePin(
+    val x: Float,
+    val y: Float,
+    val places: List<Place>,
+    val count: Int,
+    /** For a pin built from photos' own coordinates rather than a town: the photos it stands for. */
+    val media: List<Long> = emptyList(),
+    /** A photo pin's own coordinates, so a tap can fly to it. */
+    val point: GeoPoint? = null,
+) {
+    /** A town's pin carries a cover; a photo's own pin is a plain dot at its real coordinates. */
+    val isPhoto: Boolean get() = places.isEmpty()
+}
+
+/**
+ * Every photo at its own coordinates, joined only when they land on the same spot of the screen at
+ * this zoom: [apart] is the pin's size in pixels. No town's middle, no "last known place" - a photo
+ * that has no coordinates is not passed in at all.
+ */
+internal fun photoPins(spots: List<Pair<Long, GeoPoint>>, view: GlobeView, radius: Float, apart: Float): List<GlobePin> {
+    val pins = ArrayList<GlobePin>()
+    for ((id, point) in spots) {
+        val (x, y, near) = view.project(point)
+        // At the very edge a pin would hang off the globe.
+        if (near < 0.12f) continue
+        val px = x * radius
+        val py = y * radius
+        val at = pins.indexOfFirst { hypot(it.x - px, it.y - py) < apart }
+        if (at < 0) pins += GlobePin(px, py, emptyList(), 1, listOf(id), point)
+        else pins[at] = pins[at].copy(count = pins[at].count + 1, media = pins[at].media + id)
+    }
+    return pins.sortedBy { it.y }
+}
 
 /** [places] as pins on a globe [radius] in size, centred at 0, 0: those on this side, joined when closer than [apart]. */
 internal fun globePins(places: List<Place>, view: GlobeView, radius: Float, apart: Float): List<GlobePin> {
@@ -94,6 +127,8 @@ internal fun Globe(
     places: List<Place>,
     pin: Dp,
     counts: Boolean,
+    /** Every photo that has real coordinates of its own; when there are any, the pins are these. */
+    spots: List<Pair<Long, GeoPoint>> = emptyList(),
     modifier: Modifier = Modifier,
     selected: String? = null,
     zoomable: Boolean = false,
@@ -131,11 +166,16 @@ internal fun Globe(
             if (zoomable && zoom > 1.7f) names(w, view, center, r, zoom, colors, text, drawing)
         }
         val side = spot.pin
-        val pins = globePins(shown, view, r, side * 0.95f)
+        val pins = if (spots.isEmpty()) globePins(shown, view, r, side * 0.95f)
+        else photoPins(spots, view, r, side * 0.62f)
         val edge = side * 0.75f
         for (p in pins) {
             val at = center + Offset(p.x, p.y)
             if (at.x < -edge || at.y < -edge || at.x > size.width + edge || at.y > size.height + edge) continue
+            if (p.isPhoto) {
+                dot(at, side, p.count, if (material) accent else Color.White, if (material) onAccent else Color.Black, text)
+                continue
+            }
             val on = selected != null && p.places.any { it.key == selected }
             val top = if (on) p.places.first { it.key == selected } else p.places.first()
             pin(
@@ -339,6 +379,21 @@ private val CountrySize = androidx.compose.ui.unit.TextUnit(13f, androidx.compos
 private val CitySize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp)
 
 /** A photo in a rounded frame, with how many there are at its corner and, up close, the place's name under it. */
+/**
+ * A photo, or several on the same spot: a small dot of its own for one, a counted circle for a
+ * group. No cover: at this size a thumbnail would be a smudge, and the point is the position.
+ */
+private fun DrawScope.dot(at: Offset, side: Float, count: Int, fill: Color, onFill: Color, text: androidx.compose.ui.text.TextMeasurer) {
+    val radius = if (count > 1) side * 0.34f else side * 0.19f
+    drawCircle(fill, radius, at)
+    drawCircle(Color.White, radius, at, style = androidx.compose.ui.graphics.drawscope.Stroke(width = maxOf(side / 16f, 1.5.dp.toPx())))
+    if (count > 1) {
+        val label = count.toString()
+        val laid = text.measure(label, androidx.compose.ui.text.TextStyle(color = onFill, fontSize = (radius * 0.85f / density).sp, fontWeight = FontWeight.SemiBold))
+        drawText(laid, topLeft = Offset(at.x - laid.size.width / 2f, at.y - laid.size.height / 2f))
+    }
+}
+
 private fun DrawScope.pin(
     at: Offset, side: Float, cover: ImageBitmap?, frame: Color, material: Boolean, drawing: GlobeDrawing,
     count: Int?, countAlpha: Float, badge: Color, onBadge: Color, text: androidx.compose.ui.text.TextMeasurer, name: String?, colors: GlobeColors,
