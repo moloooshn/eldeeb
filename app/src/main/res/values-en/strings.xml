@@ -539,4 +539,5 @@ or start from the browser. The download begins right away.</string>
     <string name="files_close">Close</string>
     <string name="home_files_counter">Saved: %1$s</string>
     <string name="files_kind_count">%1$s files</string>
+    <string name="home_bar_mark">🔥</string>
 </resources>

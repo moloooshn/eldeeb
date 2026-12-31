@@ -474,8 +474,10 @@ private fun Header(
                 WolfLogo(size = 30.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = Strings.get(R.string.app_name),
-                    fontSize = 20.sp,
+                    // Mo, 31 Dec: «اعمل نار 🔥 في البار بدال الديب» - the bar's mark is the fire,
+                    // not the name. The launcher label and the notification title keep the name.
+                    text = Strings.get(R.string.home_bar_mark),
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.2.sp,
                     color = MaterialTheme.colorScheme.onBackground,
