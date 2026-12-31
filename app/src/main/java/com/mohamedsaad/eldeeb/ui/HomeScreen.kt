@@ -1044,7 +1044,12 @@ private fun EmptyState(
         if (freeBytes != null) {
             Spacer(Modifier.height(8.dp))
             TurboChip(
-                text = Strings.get(R.string.home_space_chip, Bidi.ltr(formatBytes(freeBytes))),
+                // The number on its own, then the unit in Arabic: «349.40 جيجا» reads in order,
+                // where the whole string the other way round came out as «جيجا 349.40».
+                text = Strings.get(
+                    R.string.home_space_chip,
+                    Bidi.ltr(String.format(java.util.Locale.US, "%.2f", freeBytes / 1_000_000_000.0)),
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
