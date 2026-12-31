@@ -184,6 +184,21 @@ jobs:
           PY
           cat test-report.txt
 
+      - name: Publish the screenshots
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          DIR=$(find . -type d -name screenshots -path "*build*" | head -1)
+          echo "screenshots: $DIR"
+          [ -n "$DIR" ] || exit 0
+          ls -l "$DIR" || true
+          TAG="v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)"
+          echo "tag: $TAG"
+          for f in "$DIR"/home-empty.png "$DIR"/home-full.png; do
+            [ -f "$f" ] && gh release upload "$TAG" "$f" --clobber || true
+          done
       - name: Publish the test report
         if: always()
         uses: softprops/action-gh-release@v2
