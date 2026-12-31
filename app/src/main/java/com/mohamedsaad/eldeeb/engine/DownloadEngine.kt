@@ -448,6 +448,8 @@ class DownloadEngine(
         if (!restored) {
             restored = true
             adopt(items)
+            // Files that already reached the phone with no extension get theirs back, once.
+            scope.launch { repairExtensionlessFiles() }
         }
         retryRefusedHandshakes(items)
         retryAfterHandshakeFailure(items, rpc, settings)
@@ -1117,10 +1119,16 @@ private fun sniffFinished(items: List<DownloadItem>) {
         // A plain link has no name of its own either: aria2 would save it as the URL's last
         // segment, which on a media CDN is a word like videoplayback. Torrents keep aria2's own
         // naming, because a magnet carries a real name inside it.
+        // A link whose last segment is a bare id (a GitHub release asset is a UUID) says nothing
+        // about the file, so the server is asked: its Content-Disposition carries the real name
+        // and its Content-Type carries the extension. Without this the file landed on the phone
+        // as "release-assets.githubusercontent" with no extension, and Android refused to install
+        // the APK.
+        val probe = if (!isMagnet && !DownloadNaming.looksNamed(url)) runCatching { probeName(url) }.getOrNull() else null
         val wanted = when {
             !out.isNullOrBlank() -> out
             isMagnet -> null
-            else -> DownloadNaming.nameFor(url, null)
+            else -> DownloadNaming.nameFor(url, probe?.first, mime = probe?.second)
         }
         val targetOut = when {
             wanted.isNullOrBlank() -> null
@@ -1152,6 +1160,61 @@ private fun sniffFinished(items: List<DownloadItem>) {
             Result.success(gid)
         } catch (t: Throwable) {
             Result.failure(t)
+        }
+    }
+
+    /**
+     * Gives a downloaded file the extension it should have had.
+     *
+     * A file that landed as "release-assets.githubusercontent" with no extension cannot be opened
+     * by anything on the phone, and Android refuses to install it. Only completed rows, only when
+     * the server answers with a type we know, and never over a file that already exists.
+     */
+    private suspend fun repairExtensionlessFiles() = withContext(Dispatchers.IO) {
+        val broken = history.records.value.filter { record ->
+            record.outcome == DownloadRecord.Outcome.COMPLETE &&
+                record.url.isNotBlank() &&
+                record.name.isNotBlank() &&
+                !record.name.substringAfterLast('/').contains('.')
+        }.take(20)
+        for (record in broken) {
+            val file = File(record.dir.ifBlank { downloadDir.absolutePath }, record.name)
+            if (!file.isFile) continue
+            val probe = runCatching { probeName(record.url) }.getOrNull() ?: continue
+            val ext = DownloadNaming.extensionFor(probe.second)
+                .ifBlank { DownloadNaming.extensionFor(DownloadNaming.mimeFromUrl(record.url)) }
+            if (ext.isBlank()) continue
+            val target = File(file.parentFile, file.name + ext)
+            if (target.exists()) continue
+            if (runCatching { file.renameTo(target) }.getOrDefault(false)) history.add(record.copy(name = target.name))
+        }
+    }
+
+    /**
+     * The server's own name and type for a link, asked with the same headers and cookies the
+     * download itself will use. Null when the server will not answer a HEAD: the name then comes
+     * from the link alone, as before.
+     */
+    private fun probeName(url: String): Pair<String?, String?>? {
+        val conn = runCatching { java.net.URI(url).toURL().openConnection() as java.net.HttpURLConnection }.getOrNull() ?: return null
+        return try {
+            conn.requestMethod = "HEAD"
+            conn.connectTimeout = 6_000
+            conn.readTimeout = 6_000
+            conn.instanceFollowRedirects = true
+            Session.headersFor(url).forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            Session.cookieHeaderFor(url)?.let { conn.setRequestProperty("Cookie", it) }
+            conn.setRequestProperty("User-Agent", Session.userAgent())
+            if (conn.responseCode !in 200..299) return null
+            val disposition = conn.getHeaderField("Content-Disposition")
+            val name = disposition?.let { header ->
+                Regex("filename\\*?=(?:UTF-8'')?\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(header)?.groupValues?.getOrNull(1)
+            }
+            name to conn.contentType
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { conn.disconnect() }
         }
     }
 
