@@ -533,7 +533,11 @@ private fun Header(
         ) {
             if (freeBytes != null) {
                 PillChip(
-                    label = Strings.get(R.string.home_free_space, Bidi.ltr(formatBytes(freeBytes))),
+                    // The number first, then the unit: «349.40 جيجا فاضية», not «جيجا 349.40».
+                    label = Strings.get(
+                        R.string.home_free_space,
+                        Bidi.ltr(String.format(java.util.Locale.US, "%.2f", freeBytes / 1_000_000_000.0)),
+                    ),
                     selected = false,
                     onClick = onOpenFiles,
                     accent = DeebAccent,
@@ -1041,18 +1045,6 @@ private fun EmptyState(
             text = Strings.get(R.string.home_turbo_chip, Bidi.ltr(turbo.toString())),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (freeBytes != null) {
-            Spacer(Modifier.height(8.dp))
-            TurboChip(
-                // The number on its own, then the unit in Arabic: «349.40 جيجا» reads in order,
-                // where the whole string the other way round came out as «جيجا 349.40».
-                text = Strings.get(
-                    R.string.home_space_chip,
-                    Bidi.ltr(String.format(java.util.Locale.US, "%.2f", freeBytes / 1_000_000_000.0)),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
         Spacer(Modifier.height(22.dp))
         Text(
             text = Strings.get(R.string.home_empty_title),
