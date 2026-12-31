@@ -1036,7 +1036,7 @@ private fun EmptyState(
         Box(contentAlignment = Alignment.Center) {
             Box(
                 Modifier
-                    .size(230.dp)
+                    .size(205.dp)
                     .background(
                         Brush.radialGradient(
                             listOf(DeebAccent.copy(alpha = 0.34f), DeebWarn.copy(alpha = 0.12f), Color.Transparent),
@@ -1110,7 +1110,7 @@ private fun EmptyState(
 private fun TurboChip(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         color = MaterialTheme.colorScheme.onBackground,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
