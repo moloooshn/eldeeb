@@ -536,5 +536,4 @@
     <string name="files_close">تمام</string>
     <string name="home_files_counter">السجل والنشط: %1$s</string>
     <string name="files_kind_count">%1$s ملف</string>
-    <string name="home_bar_mark">🔥</string>
 </resources>

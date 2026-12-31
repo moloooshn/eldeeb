@@ -461,7 +461,7 @@ class ScreenshotTest {
         })
         bar.addView(android.view.View(activity), android.widget.LinearLayout.LayoutParams(0, 1, 1f))
         bar.addView(android.widget.ImageView(activity).apply {
-            setImageResource(R.drawable.ic_stat_fox_head)
+            setImageResource(R.drawable.ic_stat_flame)
             setColorFilter(0xFFFFFFFF.toInt())
             layoutParams = android.widget.LinearLayout.LayoutParams(64, 64)
         })
@@ -656,13 +656,13 @@ class ScreenshotTest {
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 androidx.compose.foundation.Image(
-                    painter = painterResource(R.drawable.ic_stat_fox_head),
+                    painter = painterResource(R.drawable.ic_stat_flame),
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                 )
                 androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
                 androidx.compose.foundation.Image(
-                    painter = painterResource(R.drawable.ic_stat_fox_head),
+                    painter = painterResource(R.drawable.ic_stat_flame),
                     contentDescription = null,
                     modifier = Modifier.size(96.dp),
                 )
