@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -43,10 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.mohamedsaad.eldeeb.R
 import com.mohamedsaad.eldeeb.engine.DownloadItem
@@ -1032,31 +1035,18 @@ private fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        // The mark with the fire behind it: two radial washes, no new artwork.
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(205.dp)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(DeebAccent.copy(alpha = 0.34f), DeebWarn.copy(alpha = 0.12f), Color.Transparent),
-                        ),
-                    ),
-            )
-            WolfRing(ring = 148.dp)
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        FireMark(size = 210.dp)
+        Spacer(Modifier.height(16.dp))
+        TurboChip(
+            text = Strings.get(R.string.home_turbo_chip, Bidi.ltr(turbo.toString())),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (freeBytes != null) {
+            Spacer(Modifier.height(8.dp))
             TurboChip(
-                text = Strings.get(R.string.home_turbo_chip, Bidi.ltr(turbo.toString())),
-                modifier = Modifier.weight(1f),
+                text = Strings.get(R.string.home_space_chip, Bidi.ltr(formatBytes(freeBytes))),
+                modifier = Modifier.fillMaxWidth(),
             )
-            if (freeBytes != null) {
-                TurboChip(
-                    text = Strings.get(R.string.home_space_chip, Bidi.ltr(formatBytes(freeBytes))),
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
         Spacer(Modifier.height(22.dp))
         Text(
@@ -1102,6 +1092,60 @@ private fun EmptyState(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             lineHeight = 15.sp,
         )
+    }
+}
+
+/**
+ * The app's mark inside a ring of fire: the same logo the launcher and the status bar use, at full
+ * strength, with the ring, the speed lines and the glow drawn around it. No new artwork.
+ */
+@Composable
+private fun FireMark(size: Dp) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val middle = center
+            val half = this.size.minDimension / 2f
+            // The glow behind it.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(DeebAccent.copy(alpha = 0.42f), DeebWarn.copy(alpha = 0.16f), Color.Transparent),
+                    center = middle,
+                    radius = half,
+                ),
+                radius = half,
+                center = middle,
+            )
+            // Three rings, brighter inwards, like the reference.
+            listOf(0.98f to (3f to 0.85f), 0.88f to (2f to 0.55f), 0.80f to (1.2f to 0.35f)).forEach { (scale, style) ->
+                val (width, alpha) = style
+                drawCircle(
+                    color = DeebAccent.copy(alpha = alpha),
+                    radius = half * scale,
+                    center = middle,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = width.dp.toPx()),
+                )
+            }
+            // Speed lines: short dashes running out from the ring, longer on the sides.
+            val lines = 48
+            for (i in 0 until lines) {
+                val angle = (Math.PI * 2 * i / lines).toFloat()
+                val out = kotlin.math.cos(angle)
+                val length = (0.04f + 0.05f * kotlin.math.abs(out)) * half
+                val from = half * 1.01f
+                val start = Offset(middle.x + kotlin.math.cos(angle) * from, middle.y + kotlin.math.sin(angle) * from)
+                val end = Offset(
+                    middle.x + kotlin.math.cos(angle) * (from + length),
+                    middle.y + kotlin.math.sin(angle) * (from + length),
+                )
+                drawLine(
+                    color = if (i % 2 == 0) DeebAccent.copy(alpha = 0.75f) else DeebWarn.copy(alpha = 0.55f),
+                    start = start,
+                    end = end,
+                    strokeWidth = 1.6.dp.toPx(),
+                )
+            }
+        }
+        WolfLogo(size = size * 0.56f)
     }
 }
 
