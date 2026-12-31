@@ -55,7 +55,19 @@ jobs:
 
       - name: Assemble debug
         working-directory: sowari/app
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
+
+      - name: Publish the build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="sowari-log-${{ github.run_number }}"
+          { echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "commit: $GITHUB_SHA"; echo; java -version 2>&1; echo; tail -400 /tmp/build-log.txt; } > /tmp/fail.txt || true
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "صوري build log $TAG" --notes "Build log for the failed run." /tmp/fail.txt || true
 
       - name: Facts about the APK
         run: |
