@@ -1,13 +1,13 @@
 name: sowari
 
-# Builds صوري (the Lumen gallery fork in sowari/) as a debug APK.
+# Builds صوري (the Lumen gallery fork in sowari/) as the profile APK: minified, shrunk, arm64 only.
 # No keystore and no secret is involved: a debug build is signed by the runner's own
 # ~/.android/debug.keystore, which AGP creates on the spot. Nothing in this workflow reads
 # a stored credential, and the repository carries none.
 
 on:
   push:
-    branches: [sowari]
+    branches: [sowari, sowari-profile]
   workflow_dispatch:
 
 permissions:
@@ -53,11 +53,11 @@ jobs:
           echo "sdk.dir=$SDK" > sowari/app/local.properties
           cat sowari/app/local.properties
 
-      - name: Assemble debug
+      - name: Assemble profile
         working-directory: sowari/app
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
+          ./gradlew :app:assembleProfile --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
 
       - name: Publish the build log on failure
         if: failure()
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          APK=$(find sowari/app/app/build/outputs/apk/debug -name '*.apk' | head -1)
+          APK=$(find sowari/app/app/build/outputs/apk -name '*.apk' | head -1)
           echo "APK=$APK"
           ls -l "$APK"
           sha256sum "$APK" | tee sha256.txt
@@ -90,7 +90,7 @@ jobs:
             echo
             cat certs.txt
           } > build-info.txt
-          cp "$APK" sowari-debug.apk
+          cp "$APK" sowari-profile.apk
           cat build-info.txt
 
       - name: Publish the APK
@@ -98,10 +98,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="sowari-debug-${{ github.run_number }}"
+          TAG="sowari-profile-${{ github.run_number }}"
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
-            --title "صوري debug $TAG" \
-            --notes "Debug build of sowari from the sowari branch, commit $GITHUB_SHA. Signed with the runner's debug keystore. See build-info.txt for the version and the certificate fingerprint." \
-            sowari-debug.apk sha256.txt build-info.txt
-          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/sowari-debug.apk"
+            --title "صوري $TAG" \
+            --notes "Profile build of صوري from the sowari-profile branch, commit $GITHUB_SHA. Signed with the runner's debug keystore. See build-info.txt for the version and the certificate fingerprint." \
+            sowari-profile.apk sha256.txt build-info.txt
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/sowari-profile.apk"

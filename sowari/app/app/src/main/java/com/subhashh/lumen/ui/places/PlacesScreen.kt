@@ -107,6 +107,8 @@ internal fun PlacesScreen(
     contentPadding: PaddingValues,
     coverTransition: CoverTransition,
     onOpen: (key: String) -> Unit,
+    /** Opens the map of every photo at its own coordinates; no button when null. */
+    onOpenMap: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val material = Lumen.material
@@ -123,7 +125,22 @@ internal fun PlacesScreen(
             modifier = gridModifier,
         ) {
             if (!split) {
-                item(key = "title", span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(stringResource(R.string.collections_places)) }
+                item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { ScreenTitle(stringResource(R.string.collections_places)) }
+                        if (onOpenMap != null) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .pressable(onOpenMap, pressedScale = 0.94f)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                            ) {
+                                Text("الخريطة", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+                }
                 item(key = "globe", span = { GridItemSpan(maxLineSpan) }) {
                     SmallGlobe(globe, GlobeFlight.InPlaces, places, 42.dp, counts = true, onOpen, Modifier.fillMaxWidth().height(260.dp).padding(bottom = 4.dp))
                 }

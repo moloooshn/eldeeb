@@ -62,39 +62,19 @@ android {
         sourceSets.getByName("main").jniLibs.directories.add(prebuiltNative.path)
     }
 
-    /**
-     * One ABI in the file. The abiFilters below only bound what this module builds; a dependency
-     * that ships its own .so files still arrives with every architecture it carries, which is why
-     * the first build of this fork came out at 177 MB with armeabi-v7a and x86_64 inside it. The
-     * excludes are what actually keep them out.
-     */
-    packaging {
-        jniLibs {
-            excludes += listOf(
-                "lib/armeabi-v7a/**",
-                "lib/x86/**",
-                "lib/x86_64/**",
-                "lib/mips/**",
-                "lib/mips64/**",
-            )
-        }
-    }
-
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.subhashh.lumen"
         // Android 11: All files access (hidden folders) and MediaStore trash.
         minSdk = 30
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.6.0"
+        versionCode = 18
+        versionName = "0.7.0"
         if (prebuiltNative == null) {
             externalNativeBuild {
                 cmake {
                     // The ABIs Lumen ships; elsewhere RAW falls back to Android's own decoder.
-                    // His phone is arm64-v8a (Motorola Edge 60, MediaTek). One copy of the
-                    // native libraries, because the file has to fit through a 50 MB channel.
-                    abiFilters += listOf("arm64-v8a")
+                    abiFilters += listOf("arm64-v8a", "x86_64")
                     arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-30")
                 }
             }

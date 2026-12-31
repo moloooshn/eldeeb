@@ -4,7 +4,7 @@
   Weblate; keep placeholders (%1$s, %2$d) and plural forms as they are.
 -->
 <resources>
-    <string name="app_name" translatable="false">Lumen</string>
+    <string name="app_name" translatable="false">صوري</string>
 
     <!-- ===== Words used across many screens ===== -->
     <string name="common_cancel">Cancel</string>

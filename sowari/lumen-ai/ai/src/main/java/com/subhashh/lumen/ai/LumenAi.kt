@@ -25,22 +25,6 @@ object LumenAi {
     @Volatile private var installed: LumenAiHost? = null
 
     /**
-     * The automatic category folders, fullest first, with the photos still waiting in "not sure".
-     *
-     * These live on the app's side of the engine: the fork's collections screen asks LumenAi for
-     * them, and the counting itself is [Categories]'s job. Exposed here so the app never has to
-     * reach into an internal object - which is what it was doing, and why it did not compile.
-     */
-    suspend fun categories(context: Context): List<CategoryCount> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Categories.counts(context) }
-
-    suspend fun unsureCount(context: Context): Int =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Categories.unsureCount(context) }
-
-    suspend fun categoryMedia(context: Context, id: String): List<Long> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Categories.mediaIn(context, id) }
-
-    /**
      * Installs Lumen AI with defaults: it indexes every photo and video on the phone (from
      * MediaStore), shows its own notification icon, and opens your launcher activity from its
      * notifications. Change any of that in [configure].
