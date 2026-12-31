@@ -876,7 +876,9 @@ private fun sniffFinished(items: List<DownloadItem>) {
         // A page saved as a file is a failure, so it reads as one on the card: no 100%, no
         // "complete", just the Arabic reason.
         val rejects = _state.value.contentRejects
-        val all = (active + waiting + stopped).distinctBy { it.gid }
+        // A row he cancelled is gone, whatever aria2 still lists: without this the next poll put
+        // it straight back on screen and the cancel button looked dead.
+        val all = RowCleanup.withoutForgotten((active + waiting + stopped).distinctBy { it.gid }, forgotten)
         return if (rejects.isEmpty()) all else all.map { item ->
             val reason = rejects[item.gid]
             if (reason != null && item.status == DownloadItem.Status.COMPLETE) {
@@ -1691,6 +1693,9 @@ private fun sniffFinished(items: List<DownloadItem>) {
             if (url.isNotBlank()) {
                 scope.launch {
                     runCatching { client?.remove(gid) }
+                    // The old row must not come back from aria2 beside the new one: that is how
+                    // one link became three rows called app-release (1), (2), (3).
+                    forgotten.add(gid)
                     recorded.remove(gid)
                     _state.value = _state.value.copy(items = _state.value.items.filterNot { it.gid == gid })
                     add(url, failed.dir, failed.name, unique = false)
@@ -1708,6 +1713,12 @@ private fun sniffFinished(items: List<DownloadItem>) {
             if (taken) return@launch
             val row = _state.value.items.firstOrNull { it.gid == gid } ?: return@launch
             val url = urlByGid[gid].orEmpty()
+            if (RowCleanup.cannotResume(row, url)) {
+                // Nothing to unpause and no link to fetch it again with: say so, rather than
+                // leaving a resume button that does nothing at all.
+                markFailed(gid, Strings.get(R.string.err_no_url_for_resume))
+                return@launch
+            }
             if (url.isNotBlank()) {
                 recorded.remove(gid)
                 forgotten.add(gid)
@@ -1735,7 +1746,15 @@ private fun sniffFinished(items: List<DownloadItem>) {
             recorded.remove(gid)
             forgotten.add(gid)
             history.remove(gid)
-            _state.value = _state.value.copy(history = history.records.value)
+            // Off the screen on the same frame, not on whatever the engine answers: a cancel that
+            // waits for aria2 and then fails leaves a row with a button that does nothing.
+            _state.value = _state.value.copy(
+                items = _state.value.items.filterNot { it.gid == gid },
+                history = history.records.value,
+                notices = _state.value.notices - gid,
+                publishing = _state.value.publishing - gid,
+            )
+            runCatching { persistActive(_state.value.items, force = true) }
         }
         hlsStreams.remove(gid)?.let { stream ->
             stream.cancelRequested = true
