@@ -164,8 +164,8 @@
     <string name="home_running">نشط</string>
     <string name="home_engine_stopped">المحرك واقف</string>
     <string name="home_engine_starting">جاري التشغيل…</string>
-    <string name="home_engine_wifi_max">المحرك شغال  |  أقصى سرعة الواي فاي</string>
-    <string name="home_engine_ready">المحرك شغال  |  جاهز للتحميل</string>
+    <string name="home_engine_wifi_max">🔥 محرك التوربو نشط  |  بأقصى سرعة الواي فاي</string>
+    <string name="home_engine_ready">🔥 محرك التوربو نشط  |  جاهز للتحميل بأقصى سرعة</string>
     <string name="home_private">خاص</string>
     <string name="home_torrent">تورنت</string>
     <string name="home_ready_in_downloads">جاهز في التنزيلات</string>
@@ -197,12 +197,11 @@
     <string name="home_clear_history">امسح من السجل</string>
     <string name="home_today">اليوم</string>
     <string name="home_yesterday">أمس</string>
-    <string name="home_empty_title">الديب مستعد للانطلاق</string>
-    <string name="home_empty_body">الصق لينك أو اختار ملف تورنت،
-وابدأ من المتصفح. التحميل هيبدأ على طول.</string>
-    <string name="home_paste_link">لصق رابط</string>
-    <string name="home_torrent_file">ملف تورنت</string>
-    <string name="home_from_browser">من المتصفح</string>
+    <string name="home_empty_title">صاروخ التحميل جاهز للانطلاق! 🚀</string>
+    <string name="home_empty_body">⚡ حمّل أي ملف، بأي صيغة، ومن أي موقع بأقصى سرعة لاتصالك</string>
+    <string name="home_paste_link">لصق رابط ⚡ سريع</string>
+    <string name="home_torrent_file">ملف تورنت / Magnet</string>
+    <string name="home_from_browser">تصفح وحمّل من أي موقع</string>
     <string name="home_stop">إيقاف</string>
     <string name="home_starting">بيبدأ…</string>
     <string name="home_waiting_turn">مستني الدور</string>
@@ -417,7 +416,7 @@
     <string name="browser_exit_fullscreen">إغلاق ملء الشاشة</string>
     <string name="home_retrying">بيحاول تاني</string>
     <string name="home_overall">إجمالي اللي بينزل: %1$s من %2$s</string>
-    <string name="home_empty_teach">بينزّل صوت وصورة وفيديو وموسيقى، وأي لينك بث m3u8 بيتجمّع في ملف واحد.</string>
+    <string name="home_empty_teach">⚡ يدعم تكنولوجيا المسارات المتعددة (Multi-Thread) • بدون قيود سرعة</string>
     <string name="home_tagline">مدير التحميل الأسرع</string>
     <string name="err_page_not_file">الموقع رجّع صفحة ويب بدل الملف، فالتحميل ده مش ملف.</string>
     <string name="err_data_not_file">الموقع رجّع بيانات بدل الملف، فالتحميل ده مش ملف.</string>
@@ -536,4 +535,8 @@
     <string name="files_close">تمام</string>
     <string name="home_files_counter">السجل والنشط: %1$s</string>
     <string name="files_kind_count">%1$s ملف</string>
+    <string name="home_empty_formats">فيديو • صوت • تورنت • ملفات مضغوطة • جميع المواقع</string>
+    <string name="home_turbo_chip">🚀 محرك التسريع: %1$s Turbo</string>
+    <string name="home_space_chip">📂 المساحة: %1$s متوفرة</string>
+    <string name="home_cta_launch">انطلق بالتحميل فائق السرعة 🚀</string>
 </resources>

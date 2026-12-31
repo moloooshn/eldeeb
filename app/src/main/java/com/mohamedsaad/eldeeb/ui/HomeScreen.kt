@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +83,7 @@ fun HomeScreen(
     /** Tapping the counter opens الملفات, where the saved files are. */
     onOpenFiles: () -> Unit = {},
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var selecting by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -284,6 +287,9 @@ fun HomeScreen(
                 EmptyState(
                     onAddClick = onAddClick,
                     onPickTorrent = onPickTorrent,
+                    // The number the engine will actually open, read from the settings.
+                    turbo = remember { com.mohamedsaad.eldeeb.settings.SettingsStore(context).settings.value.connectionsPerFile },
+                    freeBytes = freeBytes,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             } else {
@@ -505,7 +511,8 @@ private fun Header(
                     .background(
                         when {
                             state.engineError != null -> DeebDanger
-                            state.running -> DeebAccent
+                            // Green when the engine is up and waiting for a link, as his design has it.
+                            state.running -> Color(0xFF35D07F)
                             else -> DeebWarn
                         },
                     ),
@@ -1015,6 +1022,9 @@ private fun latinDigits(text: String): String = buildString {
 private fun EmptyState(
     onAddClick: () -> Unit,
     onPickTorrent: () -> Unit = onAddClick,
+    /** How many connections each file gets, as the settings have it: never a number of our own. */
+    turbo: Int = 16,
+    freeBytes: Long? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -1022,15 +1032,41 @@ private fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        WolfRing(ring = 148.dp)
-        Spacer(Modifier.height(26.dp))
+        // The mark with the fire behind it: two radial washes, no new artwork.
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(230.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(DeebAccent.copy(alpha = 0.34f), DeebWarn.copy(alpha = 0.12f), Color.Transparent),
+                        ),
+                    ),
+            )
+            WolfRing(ring = 148.dp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            TurboChip(
+                text = Strings.get(R.string.home_turbo_chip, turbo.toString()),
+                modifier = Modifier.weight(1f),
+            )
+            if (freeBytes != null) {
+                TurboChip(
+                    text = Strings.get(R.string.home_space_chip, Bidi.ltr(formatBytes(freeBytes))),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(22.dp))
         Text(
             text = Strings.get(R.string.home_empty_title),
-            fontSize = 20.sp,
+            fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = Strings.get(R.string.home_empty_body),
             fontSize = 13.sp,
@@ -1038,9 +1074,18 @@ private fun EmptyState(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             lineHeight = 21.sp,
         )
-        Spacer(Modifier.height(26.dp))
-        // The shortcuts sit above the button, and nothing hangs below it: the block reads as
-        // one centred column instead of a button with leftovers under it.
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = Strings.get(R.string.home_empty_formats),
+            fontSize = 11.sp,
+            color = DeebMuted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(DeebSurface)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+        Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickTile(Glyph.Link, Strings.get(R.string.home_paste_link), onAddClick, Modifier.weight(1f))
             // The torrent tile opens the phone file picker; the first tile is a pasted link.
@@ -1048,7 +1093,56 @@ private fun EmptyState(
             QuickTile(Glyph.Globe, Strings.get(R.string.home_from_browser), onAddClick, Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
-        CtaButton(text = Strings.get(R.string.home_new_download), onClick = onAddClick)
+        LaunchButton(onClick = onAddClick)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = Strings.get(R.string.home_empty_teach),
+            fontSize = 10.sp,
+            color = DeebMuted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            lineHeight = 15.sp,
+        )
+    }
+}
+
+/** One of the two counters above the mark: the engine's connections, and the room left on the phone. */
+@Composable
+private fun TurboChip(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(DeebSurface)
+            .border(1.dp, DeebAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+    )
+}
+
+/** The launch button, in the fire the design asked for: red into orange, left to right. */
+@Composable
+private fun LaunchButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(DeebAccent, DeebWarn)))
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = Strings.get(R.string.home_cta_launch),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
     }
 }
 
