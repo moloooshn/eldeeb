@@ -57,7 +57,10 @@ jobs:
         working-directory: sowari/app
         run: |
           set -o pipefail
-          ./gradlew :app:assembleProfile --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
+          # The profile build type only narrows to arm64 when the Lab is checked out, so without it
+          # the APK carries arm64-v8a, armeabi-v7a and x86_64 and doubles in size. This asks AGP for
+          # one ABI without touching the project's own build files.
+          ./gradlew :app:assembleProfile -Pandroid.injected.build.abi=arm64-v8a --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
 
       - name: Publish the build log on failure
         if: failure()
@@ -80,6 +83,10 @@ jobs:
           BT="$SDK/build-tools/37.0.0"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code" | tee badging.txt
           "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
+          # Guard: this artifact is meant to be arm64 only. Fail loudly rather than ship a big one.
+          if ! grep -q "^native-code: 'arm64-v8a'$" badging.txt; then
+            echo "ERROR: the APK is not arm64-only:"; cat badging.txt; exit 1
+          fi
           {
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "commit: $GITHUB_SHA"
