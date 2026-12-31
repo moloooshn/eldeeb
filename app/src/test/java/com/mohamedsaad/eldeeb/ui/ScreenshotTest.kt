@@ -211,6 +211,8 @@ class ScreenshotTest {
                 onAddClick = {},
                 listState = rememberLazyListState(),
                 onPause = {}, onResume = {}, onRemove = {}, onOpen = {}, onShowDetails = {},
+                // The phone's own figure, so the screen is drawn as it is on the device.
+                freeBytes = 375_170_000_000L,
             )
         }
     }

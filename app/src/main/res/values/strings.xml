@@ -536,7 +536,7 @@
     <string name="home_files_counter">السجل والنشط: %1$s</string>
     <string name="files_kind_count">%1$s ملف</string>
     <string name="home_empty_formats">فيديو • صوت • تورنت • ملفات مضغوطة • جميع المواقع</string>
-    <string name="home_turbo_chip">🚀 محرك التسريع: %1$s Turbo</string>
+    <string name="home_turbo_chip">🚀 محرك التسريع: %1$sx Turbo</string>
     <string name="home_space_chip">📂 المساحة: %1$s متوفرة</string>
     <string name="home_cta_launch">انطلق بالتحميل فائق السرعة 🚀</string>
 </resources>

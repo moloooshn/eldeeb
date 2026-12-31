@@ -1048,7 +1048,7 @@ private fun EmptyState(
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             TurboChip(
-                text = Strings.get(R.string.home_turbo_chip, turbo.toString()),
+                text = Strings.get(R.string.home_turbo_chip, Bidi.ltr(turbo.toString())),
                 modifier = Modifier.weight(1f),
             )
             if (freeBytes != null) {
@@ -1150,7 +1150,7 @@ private fun LaunchButton(onClick: () -> Unit) {
 private fun QuickTile(glyph: Glyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .height(78.dp)
+            .height(92.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(DeebSurface)
             .clickable(onClick = onClick),
@@ -1159,7 +1159,16 @@ private fun QuickTile(glyph: Glyph, label: String, onClick: () -> Unit, modifier
     ) {
         DeebIcon(glyph, DeebMuted, size = 20.dp)
         Spacer(Modifier.height(8.dp))
-        Text(text = label, fontSize = 11.sp, color = DeebMuted)
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            color = DeebMuted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
     }
 }
 
