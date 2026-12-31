@@ -41,6 +41,14 @@ class Aria2TlsTrustTest {
         val binary = aria2 ?: return
         val tool = keytool ?: return
 
+        // A binary that cannot even print its version cannot run a download either. Skip with
+        // its own words instead of failing on a timeout that says nothing.
+        val probe = run(binary, "--version")
+        assumeTrue(
+            "aria2c is present but does not run here: " + probe.output.trim().take(300),
+            probe.code == 0 && probe.output.contains("aria2 version"),
+        )
+
         val work = Files.createTempDirectory("eldeeb-tls").toFile()
         val keystore = File(work, "server.p12")
         val caPem = File(work, "server-ca.pem")

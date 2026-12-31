@@ -20,9 +20,9 @@ class Aria2EngineIntegrationTest {
 
     @Test
     fun aria2DownloadsInSegmentsWithTheSettingsWeSend() {
-        val bin = locateAria2()
-        assumeTrue("aria2c is not installed here", bin != null)
-        val binary = bin ?: return
+        val binary = locateAria2()
+        assumeTrue("aria2c is not installed here", binary != null)
+        val bin = binary ?: return
 
         val payload = ByteArray(16 * 1024 * 1024) { index -> (index * 31 + 7).toByte() }
         val expectedSha = sha256(payload)
@@ -37,7 +37,7 @@ class Aria2EngineIntegrationTest {
             globalCapEnabled = true,
             globalCapKbps = 4096,
         )
-        var process: Process? = null
+        var handle: Aria2TestProcess? = null
 
         try {
             val config = Aria2LaunchConfig(
@@ -49,9 +49,7 @@ class Aria2EngineIntegrationTest {
                 split = 8,
                 connectionsPerServer = 8,
             )
-            process = ProcessBuilder(Aria2Launcher.command(config))
-                .redirectErrorStream(true)
-                .start()
+            handle = Aria2TestProcess.start(config)
 
             val client = Aria2Client(port, secret)
             var version: String? = null
@@ -61,7 +59,7 @@ class Aria2EngineIntegrationTest {
                     if (version == null) Thread.sleep(250)
                 }
             }
-            assertNotNull("aria2 RPC never answered on port $port", version)
+            if (version == null) Aria2TestProcess.explain(handle!!, "aria2 RPC never answered on port $port")
 
             client.changeGlobalOption(Aria2Options.globalOptions(settings, unlimited = false))
             // aria2 normalises speed values, so 4096K can come back as "4M": compare bytes.
@@ -110,7 +108,7 @@ class Aria2EngineIntegrationTest {
                 maxConnections > 1 || server.maxConcurrentRanges > 1,
             )
         } finally {
-            runCatching { process?.destroy() }
+            runCatching { handle?.destroy() }
             server.stop()
             dir.deleteRecursively()
         }
@@ -125,9 +123,9 @@ class Aria2EngineIntegrationTest {
      */
     @Test
     fun twoDownloadsOfTheSameNameAreTwoFiles() {
-        val bin = locateAria2()
-        assumeTrue("aria2c is not installed here", bin != null)
-        val binary = bin ?: return
+        val binary = locateAria2()
+        assumeTrue("aria2c is not installed here", binary != null)
+        val bin = binary ?: return
 
         val payload = ByteArray(512 * 1024) { index -> (index * 17 + 3).toByte() }
         val server = RangeServer(payload)
@@ -135,7 +133,7 @@ class Aria2EngineIntegrationTest {
         val port = freePort()
         val secret = "test-secret-${System.nanoTime()}"
         val settings = SpeedSettings(connectionsPerFile = 4, connectionsPerServer = 4, maxConcurrent = 2)
-        var process: Process? = null
+        var handle: Aria2TestProcess? = null
 
         try {
             val config = Aria2LaunchConfig(
@@ -147,9 +145,7 @@ class Aria2EngineIntegrationTest {
                 split = 4,
                 connectionsPerServer = 4,
             )
-            process = ProcessBuilder(Aria2Launcher.command(config))
-                .redirectErrorStream(true)
-                .start()
+            handle = Aria2TestProcess.start(config)
 
             val client = Aria2Client(port, secret)
             var version: String? = null
@@ -159,7 +155,7 @@ class Aria2EngineIntegrationTest {
                     if (version == null) Thread.sleep(250)
                 }
             }
-            assertNotNull("aria2 RPC never answered on port $port", version)
+            if (version == null) Aria2TestProcess.explain(handle!!, "aria2 RPC never answered on port $port")
 
             val chosen = ArrayList<String>()
             repeat(2) {
@@ -193,24 +189,10 @@ class Aria2EngineIntegrationTest {
                 assertEquals("${file.name} is not the other file's bytes", sha256(payload), sha256(file.readBytes()))
             }
         } finally {
-            runCatching { process?.destroy() }
+            runCatching { handle?.destroy() }
             server.stop()
             dir.deleteRecursively()
         }
-    }
-
-    private fun locateAria2(): String? {
-        val fromEnv = System.getenv("ARIA2C_BIN")
-        if (!fromEnv.isNullOrBlank() && File(fromEnv).canExecute()) return fromEnv
-        for (candidate in listOf("/usr/bin/aria2c", "/usr/local/bin/aria2c", "/opt/homebrew/bin/aria2c")) {
-            if (File(candidate).canExecute()) return candidate
-        }
-        val path = System.getenv("PATH").orEmpty()
-        return path.split(File.pathSeparator)
-            .filter { it.isNotBlank() }
-            .map { File(it, "aria2c") }
-            .firstOrNull { it.canExecute() }
-            ?.absolutePath
     }
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }

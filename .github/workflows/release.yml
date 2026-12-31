@@ -173,7 +173,9 @@ jobs:
                   name, cls, body = case.groups()
                   if '<failure' in body or '<error' in body:
                       msg = re.search(r'message="([^"]{0,400})"', body)
-                      failing.append(cls + "." + name + (" | " + msg.group(1) if msg else ""))
+                      text = re.sub(r'<[^>]+>', ' ', body)
+                      text = " ".join(text.split())[:400]
+                      failing.append(cls + "." + name + " | " + (msg.group(1) if msg else "") + " || " + text)
           print("tests=%d skipped=%d failures=%d errors=%d result_files=%d" % (t, s, f, e, len(files)))
           if not files:
               print("NO RESULT FILES: the test task never wrote a report - the JVM died before it ran.")
