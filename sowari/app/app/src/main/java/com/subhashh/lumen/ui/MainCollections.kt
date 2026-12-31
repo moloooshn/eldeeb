@@ -230,15 +230,15 @@ internal fun MainState.collectionPages(
             modifier = pageModifier,
         )
     }
+    // Every photo at its own coordinates, for the map and the globe: read once, used by both.
+    val mapPoints by produceState(
+        initialValue = com.subhashh.lumen.ui.map.PhotoMapPoints(emptyList(), emptyList()),
+        library,
+    ) {
+        value = com.subhashh.lumen.ui.map.photoMapPoints(context, library.orEmpty())
+    }
     val placesPage: @Composable (Modifier) -> Unit = { pageModifier ->
-        // The map: every photo at its own coordinates. Opened from the Places page's button.
         var mapOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        val mapPoints by produceState(
-            initialValue = com.subhashh.lumen.ui.map.PhotoMapPoints(emptyList(), emptyList()),
-            library,
-        ) {
-            value = com.subhashh.lumen.ui.map.photoMapPoints(context, library.orEmpty())
-        }
         if (mapOpen) {
             com.subhashh.lumen.ui.map.PhotoMapScreen(
                 points = mapPoints.points,

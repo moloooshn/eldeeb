@@ -38,6 +38,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import com.subhashh.lumen.data.GeoPoint
 import com.subhashh.lumen.data.GridThumbnail
 import com.subhashh.lumen.data.Place
 import com.subhashh.lumen.ui.images.version

@@ -188,7 +188,8 @@ private fun SmallGlobe(globe: GlobeState, home: String, places: List<Place>, pin
     val density = LocalDensity.current
     Globe(
         globe, places, pin, counts,
-        modifier
+        spots = emptyList(),
+        modifier = modifier
             .onPlaced { with(density) { globe.flight.register(home, it, margin.toPx(), pin.toPx(), counts) } }
             // The full screen's globe is drawn over it on the way there and back.
             .graphicsLayer { alpha = if (globe.flight.hides(home)) 0f else 1f }

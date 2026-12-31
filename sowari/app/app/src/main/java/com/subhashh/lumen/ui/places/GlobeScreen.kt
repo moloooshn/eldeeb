@@ -252,7 +252,7 @@ internal fun GlobeScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(missing, key = { it.id }) { item -> PhotoThumb(item, if (Lumen.material) 16.dp else 10.dp, Modifier.fillMaxWidth()) { } }
+                    items(missing, key = { it.id }) { item -> PhotoThumb(item, Modifier.fillMaxWidth()) { } }
                 }
             }
         }
