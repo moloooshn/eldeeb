@@ -131,9 +131,13 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
             matchingFallbacks += listOf("release")
-            if (hasLab) {
-                proguardFiles(lab.resolve("lab-rules.pro"))
-                ndk { abiFilters += "arm64-v8a" }
+            if (hasLab) proguardFiles(lab.resolve("lab-rules.pro"))
+            // One processor for this build, as with the Lab: arm64. Without the Lab nothing narrowed
+            // it, so the APK also carried armeabi-v7a and x86_64 - twice the bytes to download for a
+            // phone that is arm64.
+            ndk {
+                abiFilters.clear()
+                abiFilters.add("arm64-v8a")
             }
         }
         // Profile without R8: not debuggable (debug builds run Compose several times slower), same

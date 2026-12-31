@@ -57,8 +57,7 @@ jobs:
         working-directory: sowari/app
         run: |
           set -o pipefail
-          # Arm64 only, through the project's own ABI split (see .github/abi-arm64.gradle).
-          ./gradlew :app:assembleProfile --init-script "$GITHUB_WORKSPACE/.github/abi-arm64.gradle" --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
+          ./gradlew :app:assembleProfile --no-daemon --stacktrace 2>&1 | tee /tmp/build-log.txt
 
       - name: Facts about the APK
         run: |
