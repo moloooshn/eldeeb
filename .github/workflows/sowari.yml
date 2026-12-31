@@ -93,11 +93,20 @@ jobs:
         run: |
           set -euo pipefail
           TAG="sowari-profile-${{ github.run_number }}"
+          gh auth status >> /tmp/publish.log 2>&1 || true
           gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "صوري $TAG" \
             --notes "Profile build of صوري from the sowari-profile branch, commit $GITHUB_SHA. Signed with the runner's debug keystore. See build-info.txt for the version and the certificate fingerprint." \
-            sowari-profile.apk sha256.txt build-info.txt
+            sowari-profile.apk sha256.txt build-info.txt >> /tmp/publish.log 2>&1 || {
+              echo "first attempt failed, retrying once" >> /tmp/publish.log
+              sleep 5
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "صوري $TAG" \
+                --notes "Profile build of صوري, commit $GITHUB_SHA." \
+                sowari-profile.apk sha256.txt build-info.txt >> /tmp/publish.log 2>&1
+            }
+          cat /tmp/publish.log
           echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/sowari-profile.apk"
 
       - name: Publish the build log on failure
@@ -107,5 +116,5 @@ jobs:
         run: |
           set -euo pipefail
           TAG="sowari-log-${{ github.run_number }}"
-          { echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "commit: $GITHUB_SHA"; echo; java -version 2>&1; echo; tail -400 /tmp/build-log.txt; } > /tmp/fail.txt || true
+          { echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "commit: $GITHUB_SHA"; echo; java -version 2>&1; echo; echo "=== publish log"; cat /tmp/publish.log 2>/dev/null || echo "(no publish log)"; echo; echo "=== build log tail"; tail -400 /tmp/build-log.txt 2>/dev/null; } > /tmp/fail.txt || true
           gh release create "$TAG" --target "$GITHUB_SHA" --title "صوري build log $TAG" --notes "Build log for the failed run." /tmp/fail.txt || true
