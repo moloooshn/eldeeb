@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="downloads" path="downloads/" />
+    <!-- The engine's own log, so it can be shared for a diagnosis without copying it into
+         the Downloads folder he browses. -->
+    <cache-path name="engine-log" path="." />
+</paths>

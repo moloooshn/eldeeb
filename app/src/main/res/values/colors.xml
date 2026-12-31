@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pure black: the artwork's own corner pixel, and what he sees on his home screen. -->
+    <color name="ic_launcher_background">#000000</color>
+    <color name="brand_teal">#22D3A6</color>
+</resources>

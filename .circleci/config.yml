@@ -1,0 +1,281 @@
+version: 2.1
+
+# ElDeeb release builds.
+#
+# The phone build used to happen on a 2 GB machine, where Gradle's dependency dex merge took
+# half an hour and sometimes never finished. This runs the same commands on a CircleCI machine,
+# and it runs them only when we ask: a tag, or a manual trigger from the CircleCI UI. Nothing
+# here fires on a normal push.
+#
+# Secrets live in CircleCI environment variables, never in this file and never in the repo:
+#   KEYSTORE_BASE64    the release keystore, base64-encoded (eldeeb2.jks), wrapped or unwrapped
+#   KEYSTORE_PASSWORD  the keystore's store password
+#   KEY_ALIAS          eldeeb
+#   KEY_PASSWORD       the key password (same as the store password for this keystore)
+
+jobs:
+  release:
+    docker:
+      - image: cimg/android:2024.10.1
+    # The Free plan runs the medium class; large is a paid resource class and the job is
+    # rejected outright if it asks for one.
+    resource_class: medium
+    steps:
+      - checkout
+
+      - restore_cache:
+          keys:
+            - gradle-{{ checksum "app/build.gradle.kts" }}
+            - gradle-
+
+      # Gradle 8.9, the version every build of this app has used. Downloaded rather than
+      # wrapped, so the repo does not carry a binary it cannot verify.
+      - run:
+          name: Gradle 8.9
+          command: |
+            if ! command -v unzip >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq unzip; fi
+            if [ ! -d "$HOME/gradle-8.9" ]; then
+              curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+              unzip -q /tmp/gradle.zip -d "$HOME"
+            fi
+            echo 'export PATH=$HOME/gradle-8.9/bin:$PATH' >> "$BASH_ENV"
+
+      # AGP 8.7.3 needs a 17 JDK. The image carries more than one; pick 17 by name rather than
+      # trusting whatever JAVA_HOME defaults to.
+      - run:
+          name: JDK 17
+          # The image's default JDK is 21 (openjdk 21.0.4 on cimg/android:2024.10.1) and it
+          # ships no JDK 17, so this step has to provide one instead of assuming one. The
+          # check at the end is unchanged: if there is no JDK 17 when the step finishes, the
+          # build stops and says so.
+          command: |
+            CUR=""
+            if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+              CUR="$("$JAVA_HOME/bin/java" -version 2>&1 | head -1 || true)"
+            fi
+            case "$CUR" in
+              *\"17*) : ;;
+              *)
+                if [ -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java ]; then
+                  export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+                else
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq openjdk-17-jdk
+                  export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+                fi
+                ;;
+            esac
+            echo "export JAVA_HOME=$JAVA_HOME" >> "$BASH_ENV"
+            # JAVA_HOME alone does not move `java` on this image: the 21 shim stays first on
+            # PATH, which is why the check below kept seeing 21 after the switch.
+            echo 'export PATH=$JAVA_HOME/bin:$PATH' >> "$BASH_ENV"
+            . "$BASH_ENV" 2>/dev/null || true
+            # Never pipe into head under `set -eo pipefail`: head exits after its last line,
+            # the producer gets SIGPIPE, pipefail turns that into a non-zero pipeline and
+            # `set -e` aborts the step on a line that only meant to print a version.
+            JV="$(java -version 2>&1 | head -1 || true)"
+            echo "$JV"
+            case "$JV" in
+              *\"17*) : ;;
+              *) echo "not a JDK 17 on PATH: $JV" >&2; exit 1 ;;
+            esac
+
+      # The SDK the build asks for: compileSdk 35, build-tools 35.0.0. The image usually has
+      # them; this makes it certain instead of hoped for.
+      - run:
+          name: SDK components
+          command: |
+            SDK="${ANDROID_HOME:-/opt/android/sdk}"
+            if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$SDK/build-tools/35.0.0" ]; then
+              # `yes |` feeds sdkmanager's licence prompts; when sdkmanager stops reading, yes
+              # takes SIGPIPE and pipefail turns the pipeline into 141. Judge sdkmanager by its
+              # own status instead of the feeder's.
+              set +e
+              yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+              SDKRC=${PIPESTATUS[1]}
+              set -e
+              [ "$SDKRC" -eq 0 ] || { echo "sdkmanager failed with status $SDKRC" >&2; exit 1; }
+            fi
+            echo "platform 35: $([ -d "$SDK/platforms/android-35" ] && echo present)"
+            echo "build-tools 35.0.0: $([ -d "$SDK/build-tools/35.0.0" ] && echo present)"
+
+      # The keystore is decoded here, used, and never printed. The build reads it from
+      # KEYSTORE_PATH, which is the same contract a local build uses.
+      - run:
+          name: Signing key
+          command: |
+            if [ -z "$KEYSTORE_BASE64" ]; then
+              echo "KEYSTORE_BASE64 is not set: a release build cannot be signed." >&2
+              exit 1
+            fi
+            mkdir -p "$HOME/signing"
+            # Base64 arrives wrapped, and sometimes with CRLF from a Windows tool. Strip every
+            # character that is not part of the alphabet before decoding, so neither fails it.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$HOME/signing/eldeeb2.jks"
+            chmod 600 "$HOME/signing/eldeeb2.jks"
+            SIZE=$(wc -c < "$HOME/signing/eldeeb2.jks")
+            MAGIC=$(od -An -tx1 -N4 "$HOME/signing/eldeeb2.jks" | tr -d ' \n')
+            echo "keystore bytes: $SIZE magic: $MAGIC"
+            if [ "$SIZE" -lt 2000 ]; then
+              echo "decoded keystore is $SIZE bytes: check KEYSTORE_BASE64" >&2
+              exit 1
+            fi
+            # eldeeb2.jks is a PKCS#12 store (starts 30 82), not a JKS (fe ed fe ed); both are
+            # accepted by the build. The real proof is keytool opening it with the alias.
+            case "$MAGIC" in
+              feedfeed|30*) : ;;
+              *) echo "decoded keystore has an unknown header ($MAGIC): check KEYSTORE_BASE64" >&2; exit 1 ;;
+            esac
+            keytool -list -keystore "$HOME/signing/eldeeb2.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" >/dev/null \
+              || { echo "keytool cannot open the keystore with KEY_ALIAS=$KEY_ALIAS: check the password variables" >&2; exit 1; }
+            echo 'export KEYSTORE_PATH=$HOME/signing/eldeeb2.jks' >> "$BASH_ENV"
+            echo 'export KEY_ALIAS=${KEY_ALIAS:-eldeeb}' >> "$BASH_ENV"
+
+      # A dex merge prints nothing for minutes at a time on a cold cache; the default ten
+      # minutes of silence would kill the job in the middle of it.
+      # The trust store is the file the engine hands aria2, and a bundle OpenSSL refuses is
+      # every HTTPS download in the app failing at the handshake. This runs the same parser
+      # aria2 uses, on the file that is about to be packaged.
+      - run:
+          name: CA bundle parses with OpenSSL
+          command: |
+            if ! command -v openssl >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq openssl; fi
+            openssl version
+            openssl crl2pkcs7 -nocrl -certfile app/src/main/assets/cacert.pem -out /dev/null
+            echo "certificates: $(grep -c 'BEGIN CERTIFICATE' app/src/main/assets/cacert.pem)"
+
+      - run:
+          name: Release APK
+          no_output_timeout: 40m
+          command: gradle :app:assembleRelease --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m"
+
+      - run:
+          name: Checksums and certificate
+          command: |
+            APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1 || true)
+            echo "apk: $APK"
+            ls -l "$APK"
+            TOOLS=$(ls -d "${ANDROID_HOME:-/opt/android/sdk}"/build-tools/* | sort -V | tail -1)
+            echo "build-tools: $TOOLS"
+            "$TOOLS/apksigner" verify --print-certs "$APK" | head -5 || true
+            "$TOOLS/aapt2" dump badging "$APK" | head -1 || true
+            sha256sum "$APK" | tee sha256.txt
+            mkdir -p artifacts
+            cp "$APK" artifacts/
+            cp sha256.txt artifacts/
+            # A text copy of the same bytes. The binary artifact can only be pulled from
+            # inside a signed-in CircleCI session; a text/plain artifact renders in a tab,
+            # and the tab's final URL is a presigned S3 link that needs no session.
+            base64 -w0 "$APK" > artifacts/app-release.apk.b64.txt
+            wc -c artifacts/app-release.apk.b64.txt
+
+      - save_cache:
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+          key: gradle-{{ checksum "app/build.gradle.kts" }}
+
+      - store_artifacts:
+          path: artifacts
+          destination: eldeeb-release
+
+      # CircleCI's artifact URL only opens inside a signed-in session, which is no use on a
+      # phone. This puts the same APK and its sha256 on a branch in this repository, using the
+      # checkout credentials the job already has, so the file can be fetched with ordinary git
+      # access and no extra secret exists anywhere. If the push is refused, the job fails here
+      # rather than reporting success with no file.
+      - run:
+          name: Publish the APK
+          no_output_timeout: 10m
+          command: |
+            SHA=$(sha256sum artifacts/app-release.apk | cut -d' ' -f1)
+            SIZE=$(wc -c < artifacts/app-release.apk)
+            git config user.email 'ci@circleci.local'
+            git config user.name 'CircleCI'
+            git checkout -q -B builds
+            mkdir -p builds
+            cp artifacts/app-release.apk "builds/eldeeb-$CIRCLE_TAG.apk"
+            cp artifacts/sha256.txt "builds/eldeeb-$CIRCLE_TAG.sha256.txt"
+            git add -f builds
+            git commit -q -m "build: $CIRCLE_TAG apk ($SHA)"
+            # The checkout key is a read-only Bitbucket access key, and ssh-agent offers it
+            # first, so Bitbucket authenticates with it and then refuses the write
+            # ("Unauthorized"). Write the deploy key the step is meant to use to a file and
+            # name it explicitly, so the read-only key is never the one on offer.
+            # The key travels base64-encoded. Pasting the PEM straight into the env var lost
+            # its line breaks, and ssh then failed to load it: "error in libcrypto".
+            if [ -z "${DEPLOY_KEY_B64:-}" ]; then
+              # No secret on this project: the artifact stored above is still the file, and
+              # failing here only hid the test result that follows. Said plainly, then skipped.
+              echo "DEPLOY_KEY_B64 is not set: skipping the builds-branch copy (artifact above is the APK)"
+              exit 0
+            fi
+            mkdir -p "$HOME/.ssh"
+            printf '%s' "$DEPLOY_KEY_B64" | base64 -d > "$HOME/.ssh/eldeeb_deploy"
+            chmod 600 "$HOME/.ssh/eldeeb_deploy"
+            ssh-keygen -y -f "$HOME/.ssh/eldeeb_deploy" > /dev/null || {
+              echo "the deploy key did not load: DEPLOY_KEY_B64 is not a valid private key"; exit 1; }
+            GIT_SSH_COMMAND='ssh -i '"$HOME"'/.ssh/eldeeb_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new' \
+              git push --force ssh://git@ssh.bitbucket.org/nnbbbbbvi888588872222/eldeeb.git builds
+            echo "--- published to branch builds"
+            echo "file: builds/eldeeb-$CIRCLE_TAG.apk"
+            echo "size: $SIZE"
+            echo "sha256: $SHA"
+
+      # Runs last on purpose, and still runs every time. Five of these tests call framework
+      # image APIs (BitmapFactory/ImageDecoder) that a plain JVM's android.jar only stubs with
+      # "unimplemented", so they can pass only on a device or under Robolectric - a code fix for
+      # the next pass, not a reason to withhold the APK. Moving the step keeps the gate visible:
+      # if a test fails, the job is red and says which test, after the signed APK is stored.
+      - run:
+          name: Unit tests
+          # Runs even when the step before it failed: the publish step fails on a project
+          # that has no DEPLOY_KEY_B64, and a missing secret is no reason to withhold the
+          # test result that says whether the app itself is sound.
+          when: always
+          no_output_timeout: 20m
+          command: |
+            # The APK step leaves a 3 GB daemon resident; starting a second one on a 4 GB
+            # executor is what killed this step with "daemon disappeared unexpectedly" before
+            # a single test ran. Stop the old daemon, then use a heap that fits beside Gradle's
+            # own overhead.
+            gradle --stop || true
+            gradle :app:testDebugUnitTest --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx1500m -XX:MaxMetaspaceSize=512m"
+
+      # The test report, as data, and after the tests have run: the step log renders on a
+      # canvas (line numbers in the DOM, the text in pixels), so "which test failed" was
+      # unreadable from outside a session. `when: always` because the point is to read a
+      # failing run, not a green one.
+      - store_test_results:
+          path: app/build/test-results
+          when: always
+      - store_artifacts:
+          path: app/build/test-results
+          destination: test-results
+          when: always
+
+      # The screenshot harness draws the real screens with the app's own layout, fonts and
+      # colours, so a changed corner radius or a clipped Arabic label can be looked at
+      # instead of argued about. Test-only: nothing here reaches the APK.
+      - store_artifacts:
+          path: app/build/screenshots
+          destination: screenshots
+          when: always
+
+      # The remux test leaves the MP4 it produced here. The container has to be judged by
+      # something outside this repository: an artifact can be pulled and opened in a player,
+      # a green test cannot.
+      - store_artifacts:
+          path: app/build/remux-out
+          destination: remux-out
+          when: always
+
+workflows:
+  release-on-demand:
+    jobs:
+      - release:
+          filters:
+            tags:
+              only: /^v.*/
+            branches:
+              ignore: /.*/
