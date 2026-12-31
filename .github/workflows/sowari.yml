@@ -1,0 +1,95 @@
+name: sowari
+
+# Builds صوري (the Lumen gallery fork in sowari/) as a debug APK.
+# No keystore and no secret is involved: a debug build is signed by the runner's own
+# ~/.android/debug.keystore, which AGP creates on the spot. Nothing in this workflow reads
+# a stored credential, and the repository carries none.
+
+on:
+  push:
+    branches: [sowari]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sowari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Disk space
+        run: df -h / | tail -1
+
+      - name: SDK platform 37, build-tools 37, NDK 30
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK=$SDK"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;30.0.16248370" "platform-tools"
+          echo "--- platforms installed:"
+          ls "$SDK/platforms"
+          # AGP asks for platforms/android-37; the preview channel installs android-37.0.
+          if [ ! -d "$SDK/platforms/android-37" ] && [ -d "$SDK/platforms/android-37.0" ]; then
+            cp -a "$SDK/platforms/android-37.0" "$SDK/platforms/android-37"
+            echo "copied android-37.0 -> android-37"
+          fi
+          ls "$SDK/platforms"
+          grep -h "Pkg.Desc\|AndroidVersion" "$SDK/platforms/android-37"/source.properties 2>/dev/null || true
+
+      - name: local.properties
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "sdk.dir=$SDK" > sowari/app/local.properties
+          cat sowari/app/local.properties
+
+      - name: Assemble debug
+        working-directory: sowari/app
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Facts about the APK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APK=$(find sowari/app/app/build/outputs/apk/debug -name '*.apk' | head -1)
+          echo "APK=$APK"
+          ls -l "$APK"
+          sha256sum "$APK" | tee sha256.txt
+          BT="$SDK/build-tools/37.0.0"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code" | tee badging.txt
+          "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
+          {
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "commit: $GITHUB_SHA"
+            echo "bytes: $(stat -c%s "$APK")"
+            cat sha256.txt
+            echo
+            cat badging.txt
+            echo
+            cat certs.txt
+          } > build-info.txt
+          cp "$APK" sowari-debug.apk
+          cat build-info.txt
+
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="sowari-debug-${{ github.run_number }}"
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "صوري debug $TAG" \
+            --notes "Debug build of sowari from the sowari branch, commit $GITHUB_SHA. Signed with the runner's debug keystore. See build-info.txt for the version and the certificate fingerprint." \
+            sowari-debug.apk sha256.txt build-info.txt
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/sowari-debug.apk"
