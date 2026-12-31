@@ -67,6 +67,14 @@ internal class Aria2TestProcess private constructor(
                 )
             }
 
+            // The engine creates the session file before it launches aria2, because aria2 exits
+            // outright when --input-file points at something that is not there ("Failed to open
+            // the file ..., cause: File not found or it is a directory"). The test harness used
+            // to skip that step and then blame the RPC. Do what the app does.
+            config.sessionFile.parentFile?.mkdirs()
+            if (!config.sessionFile.exists()) runCatching { config.sessionFile.createNewFile() }
+            config.downloadDir.mkdirs()
+
             val process = try {
                 ProcessBuilder(Aria2Launcher.command(config))
                     .redirectErrorStream(true)
