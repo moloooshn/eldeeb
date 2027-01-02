@@ -217,6 +217,25 @@ class ScreenshotTest {
         }
     }
 
+    /**
+     * The same empty screen in English. It draws three strings that only existed in Arabic,
+     * and a free-space chip whose unit lived in the Arabic sentence: this is the picture that
+     * says both are gone.
+     */
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun homeEmptyEnglish() {
+        shoot("home-empty-en") {
+            HomeScreen(
+                state = EngineState(running = true, aria2Version = "1.35.0"),
+                onAddClick = {},
+                listState = rememberLazyListState(),
+                onPause = {}, onResume = {}, onRemove = {}, onOpen = {}, onShowDetails = {},
+                freeBytes = 375_170_000_000L,
+            )
+        }
+    }
+
     @Test
     fun settings() {
         shoot("settings-index") {
