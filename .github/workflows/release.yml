@@ -196,7 +196,7 @@ jobs:
           ls -l "$DIR" || true
           TAG="v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)"
           echo "tag: $TAG"
-          for f in "$DIR"/home-empty.png "$DIR"/home-full.png; do
+          for f in "$DIR"/home-empty.png "$DIR"/home-empty-en.png "$DIR"/home-full.png; do
             [ -f "$f" ] && gh release upload "$TAG" "$f" --clobber || true
           done
       - name: Publish the test report
