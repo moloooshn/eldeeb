@@ -539,4 +539,5 @@
     <string name="home_turbo_chip">🚀 تسريع %1$sx</string>
     <string name="home_space_chip">📂 المساحة: %1$s جيجا</string>
     <string name="home_cta_launch">انطلق بالتحميل فائق السرعة 🚀</string>
+    <string name="sheet_clipboard_empty">مفيش رابط في الحافظة</string>
 </resources>
