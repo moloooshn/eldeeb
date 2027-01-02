@@ -448,6 +448,10 @@ fun AppRoot(
                                     )
                                 }.onFailure { notify(Strings.get(R.string.root_torrent_unreadable)) }
                             },
+                            onOpenBrowser = {
+                                browserOpened = true
+                                tab = Tab.Browser
+                            },
                             listState = listState,
                             onPause = vm::pause,
                             onResume = vm::resume,

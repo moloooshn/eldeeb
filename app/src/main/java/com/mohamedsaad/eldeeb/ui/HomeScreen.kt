@@ -69,6 +69,8 @@ fun HomeScreen(
     onAddClick: () -> Unit,
     /** Picks a .torrent from the phone and hands its bytes to the engine. */
     onPickTorrent: () -> Unit = onAddClick,
+    /** Opens the browser tab. The empty screen's third tile promises browsing, so it does it. */
+    onOpenBrowser: () -> Unit = onAddClick,
     listState: LazyListState,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
@@ -290,6 +292,7 @@ fun HomeScreen(
                 EmptyState(
                     onAddClick = onAddClick,
                     onPickTorrent = onPickTorrent,
+                    onOpenBrowser = onOpenBrowser,
                     // The number the engine will actually open, read from the settings.
                     turbo = remember { com.mohamedsaad.eldeeb.settings.SettingsStore(context).settings.value.connectionsPerFile },
                     freeBytes = freeBytes,
@@ -1029,6 +1032,7 @@ private fun latinDigits(text: String): String = buildString {
 private fun EmptyState(
     onAddClick: () -> Unit,
     onPickTorrent: () -> Unit = onAddClick,
+    onOpenBrowser: () -> Unit = onAddClick,
     /** How many connections each file gets, as the settings have it: never a number of our own. */
     turbo: Int = 16,
     freeBytes: Long? = null,
@@ -1077,7 +1081,7 @@ private fun EmptyState(
             QuickTile(Glyph.Link, Strings.get(R.string.home_paste_link), onAddClick, Modifier.weight(1f))
             // The torrent tile opens the phone file picker; the first tile is a pasted link.
             QuickTile(Glyph.Archive, Strings.get(R.string.home_torrent_file), onPickTorrent, Modifier.weight(1f))
-            QuickTile(Glyph.Globe, Strings.get(R.string.home_from_browser), onAddClick, Modifier.weight(1f))
+            QuickTile(Glyph.Globe, Strings.get(R.string.home_from_browser), onOpenBrowser, Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
         LaunchButton(onClick = onAddClick)

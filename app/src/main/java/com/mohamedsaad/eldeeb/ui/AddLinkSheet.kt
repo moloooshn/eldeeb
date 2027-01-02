@@ -16,7 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
@@ -46,6 +49,8 @@ fun AddLinkSheet(
 ) {
     val clipboard = LocalClipboardManager.current
     val focus = remember { FocusRequester() }
+    // A paste button that answers nothing reads as broken: with an empty clipboard it says so.
+    var pasteEmpty by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -67,7 +72,10 @@ fun AddLinkSheet(
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = link,
-                onValueChange = onLinkChange,
+                onValueChange = {
+                    pasteEmpty = false
+                    onLinkChange(it)
+                },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
                 label = { Text(Strings.get(R.string.sheet_link)) },
@@ -75,7 +83,12 @@ fun AddLinkSheet(
                 trailingIcon = {
                     TextButton(onClick = {
                         val text = clipboard.getText()?.text?.trim().orEmpty()
-                        if (text.isNotEmpty()) onLinkChange(text)
+                        if (text.isNotEmpty()) {
+                            pasteEmpty = false
+                            onLinkChange(text)
+                        } else {
+                            pasteEmpty = true
+                        }
                     }) { Text(Strings.get(R.string.sheet_paste), fontSize = 13.sp) }
                 },
                 keyboardOptions = KeyboardOptions(
@@ -83,7 +96,10 @@ fun AddLinkSheet(
                     imeAction = ImeAction.Done,
                 ),
                 isError = error != null,
-                supportingText = { if (error != null) Text(error, fontSize = 12.sp) },
+                supportingText = {
+                    val message = error ?: if (pasteEmpty) Strings.get(R.string.sheet_clipboard_empty) else null
+                    if (message != null) Text(message, fontSize = 12.sp)
+                },
             )
             Spacer(Modifier.height(16.dp))
             Button(
